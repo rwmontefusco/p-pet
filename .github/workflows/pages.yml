@@ -1,0 +1,26 @@
+# Publica no GitHub Pages a cada tag v*. Só ligue quando decidir publicar (Settings > Pages > GitHub Actions).
+name: pages
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: github-pages
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci && npm run build
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+      - uses: actions/deploy-pages@v4

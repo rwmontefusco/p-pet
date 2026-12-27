@@ -1,0 +1,190 @@
+import "./ui/styles.css";
+import { unlockAudio } from "./app/audio";
+import { readDebug } from "./app/debug";
+import { MatchFlow } from "./app/MatchFlow";
+import { loadSavedMatch } from "./app/persist";
+import { attachTelemetry, exportLog } from "./app/telemetry";
+import { BoardScene } from "./board/BoardScene";
+import { BOARDS, boardById } from "./content/boards";
+import { ENABLED_MINIGAMES, minigameById } from "./content/minigames";
+import { createMatch, resumeCtx } from "./core/match";
+import { createRng, randomSeed } from "./core/rng";
+import type { BoardData, CharacterId, RuleCtx } from "./core/types";
+import { t } from "./i18n/t";
+import { runMinigame } from "./minigames/registry";
+import { el, esc } from "./ui/dom";
+import { Hud } from "./ui/hud";
+import { bonusScreen, mapScreen, pickScreen, resultsScreen, titleScreen } from "./ui/screens";
+
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+
+async function boot(): Promise<void> {
+  const debug = readDebug();
+  const ui = $<HTMLDivElement>("ui");
+  const boardCanvas = $<HTMLCanvasElement>("board");
+  const mgCanvas = $<HTMLCanvasElement>("mg");
+  attachTelemetry();
+  window.addEventListener("pointerdown", unlockAudio, { once: true });
+  setupDebugPanel(ui);
+
+  let scene: BoardScene;
+  try {
+    scene = new BoardScene(boardCanvas, BOARDS[0]!);
+  } catch (err) {
+    showError(`O 3D não abriu neste navegador (${String(err)}).`);
+    return;
+  }
+  scene.speed = debug.speed;
+  document.getElementById("loading")?.remove();
+  scene.overview();
+  scene.start();
+
+  if (debug.minigame) return minigameSandbox(debug.minigame, mgCanvas, ui, debug.auto, debug.speed);
+
+  const hud = new Hud(ui);
+  hud.auto = debug.auto;
+  hud.speed = debug.speed;
+  let saved = await loadSavedMatch();
+  let rematch: [CharacterId, CharacterId] | null = null;
+
+  let board: BoardData = BOARDS[0]!;
+  for (;;) {
+    let ctx: RuleCtx;
+    if (rematch) {
+      const { match, rng } = createMatch({
+        seed: randomSeed(),
+        characters: rematch,
+        board,
+        minigames: ENABLED_MINIGAMES,
+      });
+      ctx = { match, rng, board };
+    } else {
+      const go = await titleScreen(ui, !!saved, debug.auto);
+      if (go === "resume" && saved) {
+        board = boardById(saved.boardId);
+        ctx = resumeCtx(saved, board);
+      } else {
+        const characters = await pickScreen(ui, debug.auto);
+        board = await mapScreen(ui, BOARDS, debug.auto);
+        const { match, rng } = createMatch({
+          seed: debug.seed ?? randomSeed(),
+          characters,
+          board,
+          minigames: ENABLED_MINIGAMES,
+        });
+        ctx = { match, rng, board };
+      }
+    }
+    scene.setBoard(board);
+    saved = null;
+    const chars: [CharacterId, CharacterId] = [
+      ctx.match.players[0].character,
+      ctx.match.players[1].character,
+    ];
+    await scene.setPlayers(chars, [ctx.match.players[0].spaceId, ctx.match.players[1].spaceId]);
+    hud.mount();
+    document.documentElement.dataset.seed = String(ctx.match.seed);
+    const end = await new MatchFlow({
+      ctx,
+      scene,
+      hud,
+      speed: debug.speed,
+      screens: {
+        bonus: (m, awards) => bonusScreen(ui, m, awards, debug.speed),
+        results: (m, winner) => resultsScreen(ui, m, winner, debug.auto),
+      },
+      playMinigame: async (id, opts) => {
+        mgCanvas.classList.add("on");
+        ui.classList.add("mg-on");
+        try {
+          return await runMinigame(id, {
+            canvas: mgCanvas,
+            rng: createRng(opts.seed),
+            auto: debug.auto,
+            speed: debug.speed,
+            characters: opts.characters,
+          });
+        } finally {
+          mgCanvas.classList.remove("on");
+          ui.classList.remove("mg-on");
+        }
+      },
+    }).run();
+    hud.unmount();
+    document.documentElement.dataset.done = String(Number(document.documentElement.dataset.done ?? 0) + 1);
+    rematch = end === "rematch" ? chars : null;
+    scene.overview();
+  }
+}
+
+/** Abre um mini-game sozinho, em loop, para testar sem passar pelo tabuleiro. */
+async function minigameSandbox(
+  id: string,
+  canvas: HTMLCanvasElement,
+  ui: HTMLElement,
+  auto: boolean,
+  speed: number,
+) {
+  try {
+    minigameById(id);
+  } catch {
+    ui.textContent = `Mini-game desconhecido: ${id}`;
+    return;
+  }
+  const rng = createRng(randomSeed());
+  for (;;) {
+    canvas.classList.add("on");
+    const r = await runMinigame(id, { canvas, characters: ["coelho", "gato"], rng, auto, speed });
+    canvas.classList.remove("on");
+    document.documentElement.dataset.mgResult = String(r.winner);
+    const box = el("div", "banner");
+    box.innerHTML = `<div>${esc(t(minigameById(id).nameKey))}<small>${esc(r.winner === -1 ? t("minigame.tie") : t(r.winner === 0 ? "player.1" : "player.2"))} · ${r.seconds}s</small></div>`;
+    ui.append(box);
+    await new Promise((res) => setTimeout(res, 1500 / speed));
+    box.remove();
+  }
+}
+
+/** Painel escondido: três toques na borda esquerda, no meio da tela. */
+function setupDebugPanel(ui: HTMLElement): void {
+  const corner = el("div", "corner");
+  let taps = 0;
+  let timer = 0;
+  corner.addEventListener("pointerdown", () => {
+    taps++;
+    clearTimeout(timer);
+    timer = window.setTimeout(() => (taps = 0), 600);
+    if (taps < 3) return;
+    taps = 0;
+    const d = document.documentElement.dataset;
+    const panel = el("div", "debug");
+    panel.innerHTML = `<b>Debug</b><span>${esc(t("debug.seed", { seed: d.seed ?? "-" }))} · ${esc(d.phase ?? "-")}</span>
+      <button data-a="copy">Copiar log de playtest</button><button data-a="close">Fechar</button>`;
+    panel.addEventListener("click", async (e) => {
+      const a = (e.target as HTMLElement).closest<HTMLElement>("[data-a]")?.dataset.a;
+      if (a === "copy") {
+        try {
+          await navigator.clipboard.writeText(exportLog());
+          (e.target as HTMLElement).textContent = "Copiado";
+        } catch {
+          (e.target as HTMLElement).textContent = "Não deu para copiar";
+        }
+      }
+      if (a === "close") panel.remove();
+    });
+    ui.append(panel);
+  });
+  ui.append(corner);
+}
+
+/** Mostra erros na tela: no celular não há console para ver. */
+function showError(msg: string): void {
+  const box = document.getElementById("err") ?? el("div", "err");
+  box.id = "err";
+  box.textContent = msg;
+  document.getElementById("ui")?.append(box);
+}
+
+window.addEventListener("error", (e) => showError(`Erro: ${e.message}`));
+window.addEventListener("unhandledrejection", (e) => showError(`Erro: ${String(e.reason)}`));
+void boot();

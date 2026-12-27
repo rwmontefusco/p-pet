@@ -1,0 +1,39 @@
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      # Ainda não rodou num CI de verdade (WebGL no Chromium sem GPU): não bloqueia o PR até ser validado.
+      - name: Teste de fumaça no navegador
+        continue-on-error: true
+        run: |
+          npx vite preview --port 4173 &
+          for i in $(seq 1 30); do curl -sf http://localhost:4173 >/dev/null && break; sleep 1; done
+          node tests/e2e/smoke.mjs http://localhost:4173
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: prints
+          path: tests/e2e/out/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: build
+          path: dist/

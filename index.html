@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <title>Projeto Pet</title>
+    <meta name="claude:search" content="Protótipo jogável de um party game de tabuleiro para 2 jogadores no mesmo celular, no estilo Mario Party. Bichos fofos andam numa ilha 3D low-poly com dado, moedas e estrelas, e cada rodada termina num mini-game 1v1 de tela dividida. Visual de praia com mar turquesa, areia e cores fortes." />
+    <meta name="theme-color" content="#1fb5c9" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet" />
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="board" aria-label="Tabuleiro"></canvas>
+      <canvas id="mg" aria-label="Mini-game"></canvas>
+      <div id="ui"><p class="loading" id="loading">Carregando a ilha…</p><noscript>Ative o JavaScript para jogar.</noscript></div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
