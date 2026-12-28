@@ -34,7 +34,7 @@ export function normalizeCode(raw: string): string {
 }
 
 /** Um tópico do ntfy: ouve por WebSocket desde agora e publica por POST. */
-class Topic {
+export class Topic {
   private ws: WebSocket | null = null;
   onMsg: (m: RoomMsg) => void = () => {};
 
@@ -76,7 +76,12 @@ class Topic {
 
   async send(m: RoomMsg): Promise<void> {
     console.debug(`[sala] mando ${m.k}`);
-    const res = await fetch(`${BROKER}/${this.name}`, { method: "POST", body: JSON.stringify(m) });
+    let res: Response;
+    try {
+      res = await fetch(`${BROKER}/${this.name}`, { method: "POST", body: JSON.stringify(m) });
+    } catch {
+      throw new Error("broker-offline");
+    }
     if (!res.ok) throw new Error(`broker-${res.status}`);
   }
 
@@ -113,7 +118,13 @@ export class RoomHost {
           this.guest = m.g;
           const { link, offer } = await Link.host();
           this.link = link;
-          await topic.send({ k: "offer", g: m.g, sdp: await packSdp("offer", offer) });
+          try {
+            await topic.send({ k: "offer", g: m.g, sdp: await packSdp("offer", offer) });
+          } catch {
+            this.link = null;
+            link.close();
+            return;
+          }
           link.ready.then(() => {
             topic.close();
             resolve(link);
@@ -146,7 +157,14 @@ export async function joinRoom(code: string, timeoutMs = 15000): Promise<Link> {
         const { kind, sdp } = await unpackSdp(m.sdp);
         if (kind !== "offer") return;
         const { link, answer } = await Link.guest(sdp);
-        await topic.send({ k: "answer", g: me, sdp: await packSdp("answer", answer) });
+        try {
+          await topic.send({ k: "answer", g: me, sdp: await packSdp("answer", answer) });
+        } catch (e) {
+          clearTimeout(timer);
+          link.close();
+          reject(e);
+          return;
+        }
         link.ready.then(() => {
           clearTimeout(timer);
           resolve(link);

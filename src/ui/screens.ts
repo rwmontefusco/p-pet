@@ -21,6 +21,15 @@ function halves(): { root: HTMLDivElement; half: [HTMLDivElement, HTMLDivElement
   return { root, half: [h0, h1] };
 }
 
+/** Dentro da página do Claude (iframe) a câmera e a rede local não estão garantidas: o modo em rede fica de fora. */
+function framed(): boolean {
+  try {
+    return window.top !== window.self;
+  } catch {
+    return true;
+  }
+}
+
 export function titleScreen(
   host: HTMLElement,
   canResume: boolean,
@@ -35,7 +44,7 @@ export function titleScreen(
     <p>${esc(t("app.subtitle"))}</p>
     ${canResume ? `<button data-go="resume">${esc(t("app.resume"))}</button>` : ""}
     <button class="primary" data-go="play">${esc(t("app.play"))}</button>
-    <button data-go="net" data-testid="play-net">${esc(t("app.play_net"))}</button>
+    ${framed() ? "" : `<button data-go="net" data-testid="play-net">${esc(t("app.play_net"))}</button>`}
     <p class="hint">${esc(t("app.hint"))}</p>
   </div>`;
   host.append(s);
