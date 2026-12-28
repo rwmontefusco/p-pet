@@ -22,6 +22,7 @@ Teclado no computador: A ou Espaço = toque do jogador 1, L ou Enter = toque do 
 ## Camadas (não misture)
 - `src/core/` — regras puras. Sem DOM, sem Three, sem `Math.random` (use o `Rng` do contexto).
   Toda regra nova ganha teste em `tests/`.
+- `src/net/` — partida em dois aparelhos no mesmo Wi-Fi (WebRTC sem STUN/TURN). Leia a seção Rede abaixo antes de mexer.
 - `src/content/` — dados: mapas (`boards/`, cada um com sua regra `classic` ou `casinhas`), bichos, itens, mini-games, balanceamento. Números de balanceamento
   só em `content/balance.ts`.
 - `src/app/MatchFlow.ts` — a única peça que chama regras e emite eventos. Depende de interfaces
@@ -62,3 +63,21 @@ Teclado no computador: A ou Espaço = toque do jogador 1, L ou Enter = toque do 
 1. `npm run check` passa.
 2. `npm run dev` + `npm run e2e` chega ao resultado sem erro no console.
 3. Mudou mini-game: abra `?mg=<id>&auto` e veja os prints.
+
+## Rede (dois aparelhos no mesmo Wi-Fi)
+- **Anfitrião manda em tudo.** Quem cria a sala é o jogador 1 e roda o `MatchFlow`, as regras, o RNG e os
+  mini-games. O convidado (jogador 2) não roda regra nenhuma: repete as chamadas de cena e HUD que chegam
+  (`call`), responde só as perguntas do jogador 2 (`ask` → `answer`) e, no mini-game, mostra o vídeo do
+  canvas do anfitrião girado 180° e devolve os toques (`ptr`, u/v de 0 a 1).
+- **Nada de lógica nova no convidado.** Mudou algo visível? Faça pela cena ou pela HUD no `MatchFlow`
+  e ele chega sozinho. Método novo na cena ou HUD que o convidado deve repetir: adicione em
+  `SCENE_CALLS`/`HUD_CALLS` (`src/net/session.ts`). Mensagem nova: tipo em `src/net/protocol.ts` e
+  suba `PROTOCOL_VERSION`.
+- **Só rede local:** `iceServers: []` em `src/net/link.ts`. Não adicione STUN/TURN sem pedido do Rafael.
+- **Pareamento:** código de 4 letras (servidor público do PeerJS só para a apresentação) ou QR code
+  (oferta no link `#join=`, resposta lida pela câmera de quem criou a sala). Os dois ao mesmo tempo
+  na tela da sala; vale o que conectar primeiro.
+- **Mini-game em rede:** use os toques que chegam em `onPointer` como sempre. `TouchRouter` com `net`
+  dá todo toque local ao jogador 1 e `inject()` traz os do jogador 2. Não leia `window`/toques direto.
+- Testes: `tests/net.test.ts` (partida inteira com conexão em memória) e `tests/e2e/net.mjs`
+  (duas páginas num Chromium de verdade, no CI).

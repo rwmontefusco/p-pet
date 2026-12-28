@@ -27,10 +27,15 @@ export class TouchRouter {
   private owner = new Map<number, PlayerIndex>();
   private off: (() => void)[] = [];
 
+  /**
+   * `net`: partida em dois aparelhos. Todo toque deste aparelho é do jogador 1, e os toques do
+   * jogador 2 chegam pela rede com `inject()`.
+   */
   constructor(
     private el: HTMLElement,
     private mode: RouterMode,
     private onPointer: (e: PlayerPointer) => void,
+    private net = false,
   ) {
     const down = (e: PointerEvent) => this.handle(e, "down");
     const move = (e: PointerEvent) => this.handle(e, "move");
@@ -67,7 +72,10 @@ export class TouchRouter {
     const sy = e.clientY - r.top;
     let player = this.owner.get(e.pointerId);
     if (kind === "down") {
-      player = this.mode.kind === "split" ? (sy >= r.height / 2 ? 0 : 1) : this.mode.current();
+      if (this.net) {
+        if (this.mode.kind === "turns" && this.mode.current() !== 0) return;
+        player = 0;
+      } else player = this.mode.kind === "split" ? (sy >= r.height / 2 ? 0 : 1) : this.mode.current();
       this.owner.set(e.pointerId, player);
       try {
         this.el.setPointerCapture?.(e.pointerId);
@@ -81,11 +89,27 @@ export class TouchRouter {
     if (kind === "up") this.owner.delete(e.pointerId);
   }
 
+  /** Toque do jogador 2 vindo do outro aparelho, em coordenadas da tela inteira deste canvas. */
+  inject(kind: PlayerPointer["kind"], sx: number, sy: number, rawId: number): void {
+    const id = 1_000_000 + rawId;
+    let player = this.owner.get(id);
+    if (kind === "down") {
+      if (this.mode.kind === "turns" && this.mode.current() !== 1) return;
+      player = 1;
+      this.owner.set(id, player);
+    }
+    if (player === undefined) return;
+    const { x, y } = this.toLocal(player, sx, sy);
+    this.onPointer({ player, kind, x, y, sx, sy, id, key: false });
+    if (kind === "up") this.owner.delete(id);
+  }
+
   private key(e: KeyboardEvent): void {
     if (e.repeat) return;
     const p: PlayerIndex | null =
       e.code === "KeyA" || e.code === "Space" ? 0 : e.code === "KeyL" || e.code === "Enter" ? 1 : null;
     if (p === null) return;
+    if (this.net && p !== 0) return;
     if (this.mode.kind === "turns" && p !== this.mode.current()) return;
     e.preventDefault();
     const r = this.el.getBoundingClientRect();

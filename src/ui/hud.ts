@@ -59,6 +59,8 @@ export class Hud {
   private chars: [CharacterId, CharacterId] = ["coelho", "gato"];
   auto = false;
   speed = 1;
+  /** Partida em dois aparelhos: o jogador deste aparelho (fica embaixo). null = os dois no mesmo celular. */
+  private local: PlayerIndex | null = null;
 
   constructor(private host: HTMLElement) {
     this.sides = [el("div", "side s0"), el("div", "side s1")];
@@ -69,6 +71,30 @@ export class Hud {
     });
     this.root.append(this.dice);
     this.dice.hidden = true;
+  }
+
+  /** Em rede, o jogador deste aparelho fica embaixo e o rival em cima, nada girado. */
+  setLocal(p: PlayerIndex | null): void {
+    this.local = p;
+    this.sides.forEach((side, i) => {
+      side.className = `side s${this.pos(i as PlayerIndex)}`;
+    });
+  }
+
+  /** Posição na tela (0 = embaixo, 1 = em cima) do lado do jogador p. */
+  private pos(p: PlayerIndex): PlayerIndex {
+    if (this.local === null) return p;
+    return p === this.local ? 0 : 1;
+  }
+
+  /** Aviso fixo no lado de p enquanto ele decide no outro aparelho. Devolve quem tira o aviso. */
+  hold(p: PlayerIndex, text: string): () => void {
+    const slot = this.slots[p];
+    slot.innerHTML = "";
+    const tEl = el("div", "toast hold");
+    tEl.textContent = text;
+    slot.append(tEl);
+    return () => tEl.remove();
   }
 
   mount(): void {
@@ -191,7 +217,7 @@ export class Hud {
 
   /** Clarão no lado do jogador: vermelho com tremida no erro, dourado no acerto. */
   private flash(p: PlayerIndex, kind: "good" | "bad"): void {
-    const f = el("div", `flash f${p} ${kind}`);
+    const f = el("div", `flash f${this.pos(p)} ${kind}`);
     this.root.append(f);
     setTimeout(() => f.remove(), 900);
     if (kind === "bad") {
@@ -236,13 +262,13 @@ export class Hud {
 
   /** Estrela grande no meio, virada para quem ganhou, que depois voa para o placar dele. */
   async starGained(p: PlayerIndex, label = t("star.gained")): Promise<void> {
-    const o = el("div", `starburst r${p}`);
+    const o = el("div", `starburst r${this.pos(p)}`);
     o.innerHTML = `<div class="rays"></div><div class="star">${STAR_SVG}</div><b>${esc(label)}</b>`;
     this.root.append(o);
     sfx("star");
     this.flash(p, "good");
     await wait(1100 / this.speed);
-    o.classList.add(`fly${p}`);
+    o.classList.add(`fly${this.pos(p)}`);
     await wait(500 / this.speed);
     o.remove();
     if (this.refs) this.pulse(this.refs[p].starStat, "up");
@@ -295,7 +321,7 @@ export class Hud {
   async roll(p: PlayerIndex, values: number[]): Promise<void> {
     this.rollColor = p === 0 ? "#2f7cf6" : "#f04848";
     this.dice.hidden = false;
-    this.dice.className = `dice r${p}`;
+    this.dice.className = `dice r${this.pos(p)}`;
     this.dice.innerHTML = values.map(() => `<div class="die spin"></div>`).join("");
     const dies = [...this.dice.querySelectorAll<HTMLDivElement>(".die")];
     for (let i = 0; i < 10; i++) {

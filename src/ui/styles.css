@@ -954,3 +954,161 @@ button:disabled {
 .mapcard:first-of-type {
   outline: 4px solid var(--gold);
 }
+
+/* ---- Dois aparelhos (rede) ----
+   Cada aparelho tem um jogador só: o dele embaixo, o rival em cima, nada de cabeça para baixo. */
+#ui.net .side.s1,
+#ui.net .dice.r1,
+#ui.net .flash.f1,
+#ui.net .starburst.r1 {
+  transform: none;
+  rotate: none;
+}
+#ui.net .flash.f1.bad {
+  background: linear-gradient(180deg, rgba(255, 40, 40, 0.55), rgba(255, 40, 40, 0));
+}
+#ui.net .flash.f1.good {
+  background: linear-gradient(180deg, rgba(255, 210, 63, 0.6), rgba(255, 210, 63, 0));
+}
+#ui.net .halves {
+  grid-template-rows: 1fr;
+}
+#ui.net .half.h1 {
+  display: none;
+}
+#ui.net .half.h0 {
+  transform: none;
+}
+.toast.hold {
+  opacity: 0.92;
+  font-weight: 500;
+}
+.toast.hold::after {
+  content: "";
+  display: inline-block;
+  width: 0.9em;
+  height: 0.9em;
+  margin-left: 8px;
+  vertical-align: -0.1em;
+  border: 3px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: holdspin 0.8s linear infinite;
+}
+@keyframes holdspin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Lobby */
+.net-lobby .box {
+  align-self: center;
+  max-width: 420px;
+}
+.net-lobby p {
+  margin: 0;
+  font: 500 16px / 1.4 var(--font);
+  color: #244;
+}
+.net-lobby .code {
+  font: 700 clamp(48px, 16vw, 72px) / 1 var(--font);
+  letter-spacing: 0.12em;
+  color: var(--p1);
+  text-align: center;
+}
+.net-lobby .qr {
+  width: min(78vw, 300px);
+  aspect-ratio: 1;
+  margin: 0 auto;
+  background: #fff;
+  border-radius: 16px;
+  padding: 6px;
+  display: grid;
+  place-items: center;
+}
+.net-lobby .qr svg {
+  width: 100%;
+  height: 100%;
+}
+.net-lobby .status {
+  min-height: 1.4em;
+  text-align: center;
+  font-weight: 700;
+}
+.net-lobby .status.bad {
+  color: #d62828;
+}
+.net-lobby input,
+.net-lobby textarea {
+  font: 700 22px var(--font);
+  padding: 12px 14px;
+  border-radius: 16px;
+  border: 3px solid #cde;
+  width: 100%;
+  box-sizing: border-box;
+}
+.net-lobby input.codein {
+  text-align: center;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+}
+.net-lobby textarea {
+  font:
+    500 12px / 1.3 ui-monospace,
+    monospace;
+  height: 90px;
+}
+.net-lobby details summary {
+  font: 500 14px var(--font);
+  color: #355;
+  cursor: pointer;
+}
+.net-lobby video.cam {
+  width: 100%;
+  max-height: 46vh;
+  border-radius: 16px;
+  background: #000;
+  object-fit: cover;
+}
+.net-lobby .row2 {
+  display: flex;
+  gap: 10px;
+}
+.net-lobby .row2 > * {
+  flex: 1;
+}
+
+/* Convidado: vídeo do mini-game que roda no aparelho de quem criou a sala, girado para ele. */
+.netvideo {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  background: #0d3446;
+  touch-action: none;
+}
+.netvideo video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  transform: rotate(180deg);
+  pointer-events: none;
+}
+.netlost {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  background: rgba(13, 52, 70, 0.82);
+  padding: 24px;
+}
+.netlost .box {
+  background: #fff;
+  border-radius: 24px;
+  padding: 22px;
+  display: grid;
+  gap: 14px;
+  text-align: center;
+  max-width: 360px;
+}

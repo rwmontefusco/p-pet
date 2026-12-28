@@ -108,6 +108,8 @@ export interface FlowDeps {
   screens: FlowScreens;
   playMinigame: PlayMinigame;
   speed: number;
+  /** Salva a partida para continuar depois. Em rede fica desligado. */
+  persist?: boolean;
 }
 
 /**
@@ -147,7 +149,7 @@ export class MatchFlow {
     while (!this.m.finished) {
       this.set(Phase.TurnStart);
       syncRng(ctx);
-      saveMatch(this.m);
+      if (this.d.persist !== false) saveMatch(this.m);
       const p = this.m.turnPlayer;
       scene.focus(p);
       hud.update(this.m);
@@ -174,7 +176,7 @@ export class MatchFlow {
 
     this.set(Phase.Results);
     const winner = finalWinner(ctx);
-    saveMatch(null);
+    if (this.d.persist !== false) saveMatch(null);
     events.emit("match_end", { winner, seconds: Math.round((performance.now() - this.startedAt) / 1000) });
     sfx("win");
     return this.d.screens.results(this.m, winner);

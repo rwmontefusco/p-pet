@@ -143,3 +143,17 @@ quando o rig existir; hoje o pulo e a comemoração são tweens no próprio grup
 - O agente prova que funciona com `npm run check` e `npm run e2e` e anexa os prints ao PR.
 - Agentes em paralelo não pisam um no outro se cada um ficar na sua pasta de mini-game. O que é
   compartilhado (`registry.ts`, `content/minigames.ts`, `pt-BR.ts`) muda em uma linha por mini-game.
+
+## Rede local (dois aparelhos)
+| Decisão | Escolha | Por quê |
+|---|---|---|
+| Transporte | WebRTC data channel direto | Não precisa de servidor de jogo; latência de Wi-Fi |
+| Travar no mesmo Wi-Fi | `iceServers: []` | Sem STUN/TURN só existem endereços locais |
+| Pareamento por código | Servidor público do PeerJS como mensageiro | Grátis, sem cadastro; sai depois da conexão |
+| Pareamento por QR | Oferta no link, resposta lida pela câmera | Zero servidor; custa dois escaneamentos |
+| Autoridade | Anfitrião roda tudo | Sem divergência de RNG; o convidado é uma tela |
+| Mini-games | Vídeo do canvas do anfitrião + toques do convidado | Os 6 mini-games funcionam sem reescrever nada |
+
+Trade-off dos mini-games: o convidado vê o jogo com o atraso do vídeo (no Wi-Fi, perto de 100 ms) e com
+a qualidade da compressão. Para jogos de reflexo, o próximo passo seria mandar o estado do mini-game em
+vez do vídeo, e cada aparelho desenhar o seu lado.

@@ -3,7 +3,7 @@
  * Quando o Rafael gravar os sons, troque cada entrada por um AudioBuffer carregado de public/audio/.
  * O iOS só libera áudio depois de um toque: chame unlockAudio() no primeiro clique.
  */
-type Sfx = "dice" | "coin" | "lose" | "star" | "hop" | "win" | "tap" | "spend" | "fail" | "item";
+export type Sfx = "dice" | "coin" | "lose" | "star" | "hop" | "win" | "tap" | "spend" | "fail" | "item";
 
 let ctx: AudioContext | null = null;
 let muted = false;
@@ -62,7 +62,33 @@ const NOTES: Record<Sfx, [number, number, OscillatorType][]> = {
   ],
 };
 
+let tap: ((name: Sfx) => void) | null = null;
+let remoteOnly = false;
+
+/**
+ * Partida em dois aparelhos. Anfitrião: `tap` recebe todo som tocado, para mandar ao convidado.
+ * Convidado: `remoteOnly` cala os sons locais e só toca os que chegam com `playRemote`,
+ * assim os dois ouvem o mesmo, na mesma hora.
+ */
+export function setSfxTap(fn: ((name: Sfx) => void) | null): void {
+  tap = fn;
+}
+
+export function setRemoteOnly(on: boolean): void {
+  remoteOnly = on;
+}
+
+export function playRemote(name: string): void {
+  if (name in NOTES) play(name as Sfx);
+}
+
 export function sfx(name: Sfx): void {
+  tap?.(name);
+  if (remoteOnly) return;
+  play(name);
+}
+
+function play(name: Sfx): void {
   if (!ctx || muted) return;
   let t = ctx.currentTime;
   for (const [freq, dur, type] of NOTES[name]) {

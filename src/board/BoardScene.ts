@@ -57,6 +57,8 @@ export class BoardScene {
   private star = new Group();
   private camTarget = new Vector3(0, 0, 0);
   private camLook = new Vector3(0, 0, 0);
+  /** Partida em dois aparelhos: a câmera sempre do lado deste jogador. null = mesmo celular. */
+  viewer: PlayerIndex | null = null;
   private camYaw = 0;
   private camYawTarget = 0;
   private camDist = 17;
@@ -459,7 +461,7 @@ export class BoardScene {
     this.focused = p;
     const piece = this.pieces[p];
     if (piece) this.camTarget.copy(piece.position);
-    this.camYawTarget = p === 0 ? 0 : Math.PI;
+    this.camYawTarget = (this.viewer ?? p) === 0 ? 0 : Math.PI;
     this.camDistTarget = 11;
   }
 
@@ -483,7 +485,7 @@ export class BoardScene {
     this.idleOrbit = false;
     this.focused = null;
     this.camTarget.set(0, 0, 0);
-    this.camYawTarget = p === 0 ? 0 : Math.PI;
+    this.camYawTarget = (this.viewer ?? p) === 0 ? 0 : Math.PI;
     this.camDistTarget = this.fitDistance();
     this.clearLabels();
     // Âncora de cada etiqueta: duas casas adiante no caminho, afastadas uma da outra para não se cobrirem.

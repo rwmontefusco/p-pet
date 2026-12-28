@@ -25,7 +25,8 @@ export function titleScreen(
   host: HTMLElement,
   canResume: boolean,
   auto: boolean,
-): Promise<"play" | "resume"> {
+  net = false,
+): Promise<"play" | "resume" | "net"> {
   const s = el("div", "screen title");
   const cast = CHARACTERS.map((c) => animalSvg(c.id)).join("");
   s.innerHTML = `<div class="box">
@@ -34,18 +35,23 @@ export function titleScreen(
     <p>${esc(t("app.subtitle"))}</p>
     ${canResume ? `<button data-go="resume">${esc(t("app.resume"))}</button>` : ""}
     <button class="primary" data-go="play">${esc(t("app.play"))}</button>
+    <button data-go="net" data-testid="play-net">${esc(t("app.play_net"))}</button>
     <p class="hint">${esc(t("app.hint"))}</p>
   </div>`;
   host.append(s);
   return new Promise((resolve) => {
     s.addEventListener("click", (e) => {
       const go = (e.target as HTMLElement).closest<HTMLElement>("[data-go]")?.dataset.go;
-      if (go === "play" || go === "resume") {
+      if (go === "play" || go === "resume" || go === "net") {
         s.remove();
         resolve(go);
       }
     });
-    if (auto) setTimeout(() => s.querySelector<HTMLButtonElement>('[data-go="play"]')?.click(), 200);
+    if (auto)
+      setTimeout(
+        () => s.querySelector<HTMLButtonElement>(`[data-go="${net ? "net" : "play"}"]`)?.click(),
+        200,
+      );
   });
 }
 
@@ -113,6 +119,8 @@ export function resultsScreen(
   m: MatchState,
   winner: PlayerIndex | -1,
   auto: boolean,
+  /** Convidado em rede: só mostra; quem criou a sala decide a revanche. */
+  readonly = false,
 ): Promise<"rematch" | "home"> {
   const { root, half } = halves();
   const name = (p: PlayerIndex) => t(characterById(m.players[p].character).nameKey);
@@ -128,7 +136,11 @@ export function resultsScreen(
           <span class="stat"><span class="coin"></span>${pl.coins}</span></div>`;
         })
         .join("")}
-      <div class="opts"><button data-go="home">${esc(t("results.home"))}</button><button class="primary" data-go="rematch">${esc(t("results.rematch"))}</button></div></div>`;
+      ${
+        readonly
+          ? `<p class="hint">${esc(t("net.results_host"))}</p>`
+          : `<div class="opts"><button data-go="home">${esc(t("results.home"))}</button><button class="primary" data-go="rematch">${esc(t("results.rematch"))}</button></div>`
+      }</div>`;
   });
   host.append(root);
   return new Promise((resolve) => {
@@ -168,4 +180,44 @@ export function mapScreen(
     });
     if (auto) setTimeout(() => s.querySelector<HTMLButtonElement>("[data-map]")?.click(), 200);
   });
+}
+
+/** Em rede: cada aparelho escolhe só o próprio bicho. `taken` já foi pego pelo outro. */
+export function pickOneScreen(
+  host: HTMLElement,
+  p: PlayerIndex,
+  taken: CharacterId | null,
+  auto: boolean,
+): Promise<CharacterId> {
+  const s = el("div", "screen halves pickone");
+  const h = el("div", "half h0");
+  h.style.setProperty("--pc", PC[p]!);
+  h.style.setProperty("--hb", HB[p]!);
+  h.innerHTML = `<h2>${esc(t("net.you"))} · ${esc(t("pick.title"))}</h2>
+    <div class="picks">${CHARACTERS.map(
+      (c) => `<button class="pick" data-c="${c.id}" ${taken === c.id ? "disabled" : ""}>
+        ${animalSvg(c.id)}<span>${esc(t(taken === c.id ? "pick.taken" : c.nameKey))}</span></button>`,
+    ).join("")}</div>`;
+  s.append(h);
+  host.append(s);
+  return new Promise((resolve) => {
+    s.addEventListener("click", async (e) => {
+      const b = (e.target as HTMLElement).closest<HTMLButtonElement>("button.pick");
+      if (!b || b.disabled) return;
+      b.classList.add("sel");
+      await wait(350);
+      s.remove();
+      resolve(b.dataset.c as CharacterId);
+    });
+    if (auto)
+      setTimeout(() => s.querySelector<HTMLButtonElement>("button.pick:not([disabled])")?.click(), 150);
+  });
+}
+
+/** Tela de espera simples. Devolve quem fecha. */
+export function waitScreen(host: HTMLElement, text: string): () => void {
+  const s = el("div", "screen title net-lobby waiting");
+  s.innerHTML = `<div class="box"><p class="status">${esc(text)}</p></div>`;
+  host.append(s);
+  return () => s.remove();
 }

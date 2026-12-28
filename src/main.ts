@@ -11,7 +11,10 @@ import { createMatch, resumeCtx } from "./core/match";
 import { createRng, randomSeed } from "./core/rng";
 import type { BoardData, CharacterId, RuleCtx } from "./core/types";
 import { t } from "./i18n/t";
+import type { MiniGameContext } from "./minigames/_base/MiniGame";
 import { runMinigame } from "./minigames/registry";
+import { joinFromHash, netLobby } from "./net/lobby";
+import { type NetEnv, runGuest, runHost } from "./net/session";
 import { el, esc } from "./ui/dom";
 import { Hud } from "./ui/hud";
 import { bonusScreen, mapScreen, pickScreen, resultsScreen, titleScreen } from "./ui/screens";
@@ -44,6 +47,51 @@ async function boot(): Promise<void> {
   const hud = new Hud(ui);
   hud.auto = debug.auto;
   hud.speed = debug.speed;
+
+  const runMg = async (
+    id: string,
+    opts: { characters: [CharacterId, CharacterId]; seed: number },
+    net?: MiniGameContext["net"],
+  ) => {
+    mgCanvas.classList.add("on");
+    ui.classList.add("mg-on");
+    try {
+      return await runMinigame(id, {
+        canvas: mgCanvas,
+        rng: createRng(opts.seed),
+        auto: debug.auto,
+        speed: debug.speed,
+        characters: opts.characters,
+        net,
+      });
+    } finally {
+      mgCanvas.classList.remove("on");
+      ui.classList.remove("mg-on");
+    }
+  };
+  const netEnv: NetEnv = {
+    ui,
+    scene,
+    hud,
+    mgCanvas,
+    auto: debug.auto,
+    speed: debug.speed,
+    runMinigame: runMg,
+  };
+  const playNet = async (presetOffer: string | null) => {
+    const session = await netLobby(ui, { auto: debug.auto ? debug.net : null, presetOffer });
+    if (!session) return;
+    try {
+      await (session.role === "host" ? runHost : runGuest)(session.link, netEnv);
+    } catch {
+      /* conexão caiu: o aviso já está na tela */
+    }
+  };
+  const offer = joinFromHash(location.hash);
+  if (offer) {
+    history.replaceState(null, "", `${location.pathname}${location.search}`);
+    await playNet(offer);
+  }
   let saved = await loadSavedMatch();
   let rematch: [CharacterId, CharacterId] | null = null;
 
@@ -59,7 +107,11 @@ async function boot(): Promise<void> {
       });
       ctx = { match, rng, board };
     } else {
-      const go = await titleScreen(ui, !!saved, debug.auto);
+      const go = await titleScreen(ui, !!saved, debug.auto, !!debug.net);
+      if (go === "net") {
+        await playNet(null);
+        continue;
+      }
       if (go === "resume" && saved) {
         board = boardById(saved.boardId);
         ctx = resumeCtx(saved, board);
@@ -93,22 +145,7 @@ async function boot(): Promise<void> {
         bonus: (m, awards) => bonusScreen(ui, m, awards, debug.speed),
         results: (m, winner) => resultsScreen(ui, m, winner, debug.auto),
       },
-      playMinigame: async (id, opts) => {
-        mgCanvas.classList.add("on");
-        ui.classList.add("mg-on");
-        try {
-          return await runMinigame(id, {
-            canvas: mgCanvas,
-            rng: createRng(opts.seed),
-            auto: debug.auto,
-            speed: debug.speed,
-            characters: opts.characters,
-          });
-        } finally {
-          mgCanvas.classList.remove("on");
-          ui.classList.remove("mg-on");
-        }
-      },
+      playMinigame: (id, opts) => runMg(id, opts),
     }).run();
     hud.unmount();
     document.documentElement.dataset.done = String(Number(document.documentElement.dataset.done ?? 0) + 1);

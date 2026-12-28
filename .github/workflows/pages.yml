@@ -1,8 +1,10 @@
-# Publica no GitHub Pages a cada tag v*. Só ligue quando decidir publicar (Settings > Pages > GitHub Actions).
+# Publica no GitHub Pages a cada tag v* ou pelo botão Run workflow na aba Actions.
+# Antes, ligue o Pages uma vez: Settings > Pages > Source: GitHub Actions. O site fica público.
 name: pages
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
 permissions:
   contents: read
   pages: write

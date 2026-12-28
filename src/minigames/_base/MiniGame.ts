@@ -20,6 +20,18 @@ export interface MiniGameContext {
   auto: boolean;
   /** >1 acelera timers (testes e2e). */
   speed: number;
+  /**
+   * Partida em dois aparelhos: este aparelho é o jogador 1 e `remote` entrega os toques do jogador 2,
+   * com u, v de 0 a 1 sobre este canvas. Devolve a função que para de ouvir.
+   */
+  net?: { remote: (cb: (p: RemotePointer) => void) => () => void };
+}
+
+export interface RemotePointer {
+  k: "down" | "move" | "up";
+  u: number;
+  v: number;
+  i: number;
 }
 
 /**
@@ -63,6 +75,7 @@ export abstract class MiniGame {
   protected phase: Phase = "intro";
   private phaseTime = 0;
   private router: TouchRouter | null = null;
+  private offNet: (() => void) | null = null;
   private resolve: ((r: MiniGameResult) => void) | null = null;
   private result: MiniGameResult | null = null;
   private raf = 0;
@@ -107,9 +120,19 @@ export abstract class MiniGame {
       this.layout === "turns"
         ? ({ kind: "turns", current: () => this.currentTurn() } as const)
         : ({ kind: "split" } as const);
-    this.router = new TouchRouter(this.mg.canvas, mode, (e) => {
-      if (this.phase === "play") this.onPointer(e);
-    });
+    this.router = new TouchRouter(
+      this.mg.canvas,
+      mode,
+      (e) => {
+        if (this.phase === "play") this.onPointer(e);
+      },
+      !!this.mg.net,
+    );
+    this.offNet =
+      this.mg.net?.remote((p) => {
+        const r = this.mg.canvas.getBoundingClientRect();
+        this.router?.inject(p.k, p.u * r.width, p.v * r.height, p.i);
+      }) ?? null;
     this.onStart();
     this.lastTs = performance.now();
     this.raf = requestAnimationFrame((ts) => this.frame(ts));
@@ -410,5 +433,7 @@ export abstract class MiniGame {
     window.removeEventListener("resize", this.onResize);
     this.router?.dispose();
     this.router = null;
+    this.offNet?.();
+    this.offNet = null;
   }
 }
