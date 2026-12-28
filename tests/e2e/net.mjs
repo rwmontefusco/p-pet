@@ -120,7 +120,7 @@ async function room() {
     () => document.querySelector("[data-st]")?.textContent ?? "(sem status)",
   );
   console.log(`Sala: status do convidado depois de 20 s: ${st}`);
-  if (/serviço de códigos/.test(st))
+  if (/serviço de códigos|servidor de códigos/.test(st))
     return { skipped: "o ntfy.sh recusou o runner do CI (bloqueia IPs de datacenter)" };
   console.log([...host.logs, ...guest.logs].filter((l) => /\[sala\]|\[rede\]|error/.test(l)).join("\n"));
   const r = await playToEnd("room", host, guest);
