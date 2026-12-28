@@ -143,8 +143,10 @@ describe("partida em dois aparelhos (conexão em memória)", () => {
       };
     };
     // Resultado na tela do anfitrião: volta ao início, como se alguém tocasse.
+    // Só depois que o convidado também mostra o resultado.
     const homeClicker = setInterval(() => {
-      hostUi.querySelector<HTMLButtonElement>('[data-go="home"]')?.click();
+      if (guestUi.querySelector('[data-testid="winner"]'))
+        hostUi.querySelector<HTMLButtonElement>('[data-go="home"]')?.click();
     }, 50);
     const hostEnv = env(hostUi, hostLog, true);
     const guestEnv = env(guestUi, guestLog, false);
