@@ -33,7 +33,7 @@ jobs:
           curl -sf http://localhost:4173 >/dev/null || (npx vite preview --port 4173 &)
           for i in $(seq 1 30); do curl -sf http://localhost:4173 >/dev/null && break; sleep 1; done
           node tests/e2e/net.mjs http://localhost:4173 qr
-      # Depende do servidor público do PeerJS: não bloqueia o merge se ele estiver fora do ar.
+      # Depende do ntfy.sh: não bloqueia o merge se ele estiver fora do ar.
       - name: Partida em dois aparelhos (código de sala)
         continue-on-error: true
         run: node tests/e2e/net.mjs http://localhost:4173 room

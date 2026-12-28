@@ -1,6 +1,6 @@
 // Partida em dois aparelhos num Chromium de verdade: duas páginas, cada uma como um aparelho.
 // 1) QR code: o anfitrião gera a oferta, o convidado abre o link #join= e devolve a resposta.
-// 2) Código de sala: passa pelo servidor público do PeerJS (precisa de internet).
+// 2) Código de sala: passa pelo ntfy.sh (precisa de internet).
 // As duas páginas jogam no modo auto até o resultado aparecer nas duas telas.
 // Uso: node tests/e2e/net.mjs http://localhost:4173 [qr|room|all]
 import { mkdirSync } from "node:fs";

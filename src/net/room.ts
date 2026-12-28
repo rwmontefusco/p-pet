@@ -1,22 +1,24 @@
 import { Link } from "./link";
+import { packSdp, unpackSdp } from "./sdpcode";
 
 /**
- * Código de sala. A apresentação (troca das duas descrições WebRTC) passa pelo servidor público
- * e gratuito do PeerJS, que só repassa mensagens. Depois que a conexão abre, o servidor sai da
- * história: o jogo vai direto de um aparelho para o outro pelo Wi-Fi.
- * Protocolo do servidor: https://github.com/peers/peerjs-server (OPEN, ID-TAKEN, OFFER, ANSWER...).
+ * Código de sala. A apresentação (troca das duas descrições WebRTC) passa pelo ntfy.sh, um serviço
+ * público e gratuito de mensagens por tópico, sem cadastro: o código de 4 letras vira o nome do tópico.
+ * Depois que a conexão abre, o serviço sai da história e o jogo vai direto pelo Wi-Fi.
+ * O que passa por lá são só os endereços locais (nomes .local) e chaves da conexão, que mudam a cada partida.
+ *
+ * Primeira versão usava o servidor público do PeerJS, mas no CI a mensagem do convidado nunca chegava
+ * ao anfitrião (servidor com várias instâncias sem estado compartilhado, ao que parece).
  */
-const BROKER = "wss://0.peerjs.com/peerjs";
-const PREFIX = "projetopet-sala-";
+const BROKER = "https://ntfy.sh";
+const TOPIC = "projetopet-sala-v1-";
 /** Sem vogais, para nenhum código formar palavra. Sem letras que confundem (I, O). */
 const LETTERS = "BCDFGHJKLMNPQRSTVWXZ";
 
-interface BrokerMsg {
-  type: string;
-  src?: string;
-  dst?: string;
-  payload?: { hello?: number; sdp?: string; msg?: string };
-}
+type RoomMsg =
+  | { k: "hello"; g: string }
+  | { k: "offer"; g: string; sdp: string }
+  | { k: "answer"; g: string; sdp: string };
 
 export function randomCode(): string {
   let s = "";
@@ -31,41 +33,38 @@ export function normalizeCode(raw: string): string {
     .slice(0, 4);
 }
 
-class Broker {
+/** Um tópico do ntfy: ouve por WebSocket desde agora e publica por POST. */
+class Topic {
   private ws: WebSocket | null = null;
-  private beat = 0;
-  onMsg: (m: BrokerMsg) => void = () => {};
+  onMsg: (m: RoomMsg) => void = () => {};
 
-  /** Abre a conexão com o id pedido. Resolve false se o id já estiver em uso. */
-  open(id: string): Promise<boolean> {
+  constructor(private name: string) {}
+
+  open(): Promise<void> {
     return new Promise((resolve, reject) => {
-      const token = Math.random().toString(36).slice(2);
-      const ws = new WebSocket(
-        `${BROKER}?key=peerjs&id=${encodeURIComponent(id)}&token=${token}&version=1.5.4`,
-      );
+      const since = Math.floor(Date.now() / 1000);
+      const ws = new WebSocket(`${BROKER.replace("https", "wss")}/${this.name}/ws?since=${since}`);
       this.ws = ws;
       const timer = setTimeout(() => reject(new Error("broker-timeout")), 9000);
       ws.onmessage = (e) => {
-        let m: BrokerMsg;
+        let ev: { event?: string; message?: string };
         try {
-          m = JSON.parse(String(e.data)) as BrokerMsg;
+          ev = JSON.parse(String(e.data));
         } catch {
           return;
         }
-        if (m.type === "OPEN") {
+        if (ev.event === "open") {
           clearTimeout(timer);
-          this.beat = window.setInterval(() => this.send({ type: "HEARTBEAT" }), 5000);
-          resolve(true);
-        } else if (m.type === "ID-TAKEN") {
-          clearTimeout(timer);
-          this.close();
-          resolve(false);
-        } else if (m.type === "ERROR") {
-          clearTimeout(timer);
-          reject(new Error(m.payload?.msg ?? "broker-error"));
-        } else {
-          console.debug(`[sala] recebi ${m.type}${m.src ? ` de ${m.src}` : ""}`);
+          resolve();
+          return;
+        }
+        if (ev.event !== "message" || !ev.message) return;
+        try {
+          const m = JSON.parse(ev.message) as RoomMsg;
+          console.debug(`[sala] recebi ${m.k}`);
           this.onMsg(m);
+        } catch {
+          /* mensagem de outra coisa no mesmo tópico */
         }
       };
       ws.onerror = () => {
@@ -75,13 +74,13 @@ class Broker {
     });
   }
 
-  send(m: BrokerMsg): void {
-    if (m.type !== "HEARTBEAT") console.debug(`[sala] mando ${m.type}${m.dst ? ` para ${m.dst}` : ""}`);
-    if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(m));
+  async send(m: RoomMsg): Promise<void> {
+    console.debug(`[sala] mando ${m.k}`);
+    const res = await fetch(`${BROKER}/${this.name}`, { method: "POST", body: JSON.stringify(m) });
+    if (!res.ok) throw new Error(`broker-${res.status}`);
   }
 
   close(): void {
-    clearInterval(this.beat);
     try {
       this.ws?.close();
     } catch {
@@ -91,73 +90,74 @@ class Broker {
   }
 }
 
-/** Anfitrião: reserva um código e espera o primeiro convidado. */
+/** Anfitrião: escolhe um código e espera o primeiro convidado. */
 export class RoomHost {
-  private broker = new Broker();
+  private topic: Topic | null = null;
   private link: Link | null = null;
+  private guest = "";
   code = "";
 
   async open(): Promise<string> {
-    for (let tries = 0; tries < 6; tries++) {
-      const code = randomCode();
-      if (await this.broker.open(PREFIX + code)) {
-        this.code = code;
-        return code;
-      }
-    }
-    throw new Error("no-code");
+    this.code = randomCode();
+    this.topic = new Topic(TOPIC + this.code);
+    await this.topic.open();
+    return this.code;
   }
 
   /** Resolve com a conexão já aberta quando alguém entra com o código. */
   waitGuest(): Promise<Link> {
     return new Promise((resolve) => {
-      this.broker.onMsg = async (m) => {
-        if (!m.src) return;
-        if (m.type === "OFFER" && m.payload?.hello && !this.link) {
+      const topic = this.topic!;
+      topic.onMsg = async (m) => {
+        if (m.k === "hello" && !this.link) {
+          this.guest = m.g;
           const { link, offer } = await Link.host();
           this.link = link;
-          this.broker.send({ type: "OFFER", dst: m.src, payload: { sdp: offer } });
+          await topic.send({ k: "offer", g: m.g, sdp: await packSdp("offer", offer) });
           link.ready.then(() => {
-            this.broker.close();
+            topic.close();
             resolve(link);
           });
-        } else if (m.type === "ANSWER" && m.payload?.sdp && this.link) {
-          await this.link.accept(m.payload.sdp);
+        } else if (m.k === "answer" && this.link && m.g === this.guest) {
+          const { kind, sdp } = await unpackSdp(m.sdp);
+          if (kind === "answer") await this.link.accept(sdp);
         }
       };
     });
   }
 
   close(): void {
-    this.broker.close();
+    this.topic?.close();
   }
 }
 
-/** Convidado: entra com o código. Rejeita se a sala não existir ou se a conexão não abrir. */
+/** Convidado: entra com o código. Rejeita se ninguém responder ou se a conexão não abrir. */
 export async function joinRoom(code: string, timeoutMs = 15000): Promise<Link> {
-  const broker = new Broker();
-  const me = `${PREFIX}g-${Math.random().toString(36).slice(2, 10)}`;
-  await broker.open(me);
-  const host = PREFIX + normalizeCode(code);
+  const topic = new Topic(TOPIC + normalizeCode(code));
+  await topic.open();
+  const me = Math.random().toString(36).slice(2, 10);
   try {
     return await new Promise<Link>((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error("no-lan")), timeoutMs);
-      broker.onMsg = async (m) => {
-        if (m.type === "EXPIRE" || (m.type === "LEAVE" && m.src === host)) {
+      let answered = false;
+      const timer = setTimeout(() => reject(new Error(answered ? "no-lan" : "no-room")), timeoutMs);
+      topic.onMsg = async (m) => {
+        if (m.k !== "offer" || m.g !== me || answered) return;
+        answered = true;
+        const { kind, sdp } = await unpackSdp(m.sdp);
+        if (kind !== "offer") return;
+        const { link, answer } = await Link.guest(sdp);
+        await topic.send({ k: "answer", g: me, sdp: await packSdp("answer", answer) });
+        link.ready.then(() => {
           clearTimeout(timer);
-          reject(new Error("no-room"));
-        } else if (m.type === "OFFER" && m.src === host && m.payload?.sdp) {
-          const { link, answer } = await Link.guest(m.payload.sdp);
-          broker.send({ type: "ANSWER", dst: host, payload: { sdp: answer } });
-          link.ready.then(() => {
-            clearTimeout(timer);
-            resolve(link);
-          });
-        }
+          resolve(link);
+        });
       };
-      broker.send({ type: "OFFER", dst: host, payload: { hello: 1 } });
+      topic.send({ k: "hello", g: me }).catch((e) => {
+        clearTimeout(timer);
+        reject(e);
+      });
     });
   } finally {
-    broker.close();
+    topic.close();
   }
 }

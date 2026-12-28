@@ -149,7 +149,7 @@ quando o rig existir; hoje o pulo e a comemoração são tweens no próprio grup
 |---|---|---|
 | Transporte | WebRTC data channel direto | Não precisa de servidor de jogo; latência de Wi-Fi |
 | Travar no mesmo Wi-Fi | `iceServers: []` | Sem STUN/TURN só existem endereços locais |
-| Pareamento por código | Servidor público do PeerJS como mensageiro | Grátis, sem cadastro; sai depois da conexão |
+| Pareamento por código | Tópico do ntfy.sh como mensageiro | Grátis, sem cadastro; sai depois da conexão. O PeerJS público não entregou as mensagens no CI |
 | Pareamento por QR | Oferta no link, resposta lida pela câmera | Zero servidor; custa dois escaneamentos |
 | Autoridade | Anfitrião roda tudo | Sem divergência de RNG; o convidado é uma tela |
 | Mini-games | Vídeo do canvas do anfitrião + toques do convidado | Os 6 mini-games funcionam sem reescrever nada |

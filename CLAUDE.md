@@ -74,7 +74,7 @@ Teclado no computador: A ou Espaço = toque do jogador 1, L ou Enter = toque do 
   `SCENE_CALLS`/`HUD_CALLS` (`src/net/session.ts`). Mensagem nova: tipo em `src/net/protocol.ts` e
   suba `PROTOCOL_VERSION`.
 - **Só rede local:** `iceServers: []` em `src/net/link.ts`. Não adicione STUN/TURN sem pedido do Rafael.
-- **Pareamento:** código de 4 letras (servidor público do PeerJS só para a apresentação) ou QR code
+- **Pareamento:** código de 4 letras (tópico no ntfy.sh só para a apresentação) ou QR code
   (oferta no link `#join=`, resposta lida pela câmera de quem criou a sala). Os dois ao mesmo tempo
   na tela da sala; vale o que conectar primeiro.
 - **Mini-game em rede:** use os toques que chegam em `onPointer` como sempre. `TouchRouter` com `net`

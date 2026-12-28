@@ -20,7 +20,7 @@ Na tela inicial, **Jogar em dois aparelhos**. Quem toca em **Criar sala** vê um
 QR code. No outro aparelho, **Entrar na sala** e digite o código, ou aponte a câmera para o QR (aí o
 convidado mostra um QR de volta, que quem criou a sala lê em **Ler a resposta do convidado**).
 A conexão é direta entre os aparelhos e só fecha na mesma rede: não há servidor STUN nem TURN.
-O código passa pelo servidor público do PeerJS só para os aparelhos se apresentarem; o QR não usa servidor.
+O código passa pelo ntfy.sh (serviço público de mensagens, sem cadastro) só para os aparelhos se apresentarem; o QR não usa servidor.
 Precisa de HTTPS (câmera e WebRTC), então teste pelo GitHub Pages, não pela página do Claude.
 
 ## Mapas
