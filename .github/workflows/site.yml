@@ -1,0 +1,23 @@
+# Testa o site publicado no GitHub Pages num Chromium de verdade: partida no mesmo celular e em dois aparelhos (QR).
+# Roda pelo botão Run workflow na aba Actions e depois de cada publicação.
+name: site
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: [pages]
+    types: [completed]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Partida no mesmo celular
+        run: node tests/e2e/smoke.mjs https://rwmontefusco.github.io/p-pet
+      - name: Partida em dois aparelhos (QR code)
+        run: node tests/e2e/net.mjs https://rwmontefusco.github.io/p-pet qr
