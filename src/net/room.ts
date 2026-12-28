@@ -63,7 +63,10 @@ class Broker {
         } else if (m.type === "ERROR") {
           clearTimeout(timer);
           reject(new Error(m.payload?.msg ?? "broker-error"));
-        } else this.onMsg(m);
+        } else {
+          console.debug(`[sala] recebi ${m.type}${m.src ? ` de ${m.src}` : ""}`);
+          this.onMsg(m);
+        }
       };
       ws.onerror = () => {
         clearTimeout(timer);
@@ -73,6 +76,7 @@ class Broker {
   }
 
   send(m: BrokerMsg): void {
+    if (m.type !== "HEARTBEAT") console.debug(`[sala] mando ${m.type}${m.dst ? ` para ${m.dst}` : ""}`);
     if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(m));
   }
 

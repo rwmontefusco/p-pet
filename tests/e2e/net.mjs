@@ -25,9 +25,11 @@ async function device(name) {
   const ctx = await browser.newContext({ ...devices["iPhone 13"] });
   const page = await ctx.newPage();
   const errors = [];
+  const logs = [];
+  page.on("console", (m) => logs.push(`${name} ${m.type()}: ${m.text()}`));
   page.on("pageerror", (e) => errors.push(`${name}: ${e}`));
   page.on("console", (m) => m.type() === "error" && errors.push(`${name}: ${m.text()}`));
-  return { page, errors, name };
+  return { page, errors, logs, name };
 }
 
 async function playToEnd(tag, host, guest) {
@@ -113,6 +115,12 @@ async function room() {
   await guest.page.goto(`${base}/${Q}&net=join`);
   await guest.page.locator('[data-testid="code-in"]').fill(code);
   await guest.page.locator('[data-testid="code-go"]').click();
+  await guest.page.waitForTimeout(20_000);
+  const st = await guest.page.evaluate(
+    () => document.querySelector("[data-st]")?.textContent ?? "(sem status)",
+  );
+  console.log(`Sala: status do convidado depois de 20 s: ${st}`);
+  console.log([...host.logs, ...guest.logs].filter((l) => /\[sala\]|\[rede\]|error/.test(l)).join("\n"));
   const r = await playToEnd("room", host, guest);
   return { ...r, errors: [...host.errors, ...guest.errors] };
 }

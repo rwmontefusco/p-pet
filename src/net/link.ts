@@ -57,6 +57,7 @@ export class Link {
     });
     this.pc.onconnectionstatechange = () => {
       const s = this.pc.connectionState;
+      console.debug(`[rede] conexão ${s}`);
       if (s === "failed" || s === "closed") this.shutdown();
     };
     this.pc.onicecandidate = (e) => {
