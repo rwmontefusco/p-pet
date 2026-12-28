@@ -10,6 +10,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: getent ahosts 0.peerjs.com || true
-      - run: node tests/diag/pj.mjs || true
-      - run: curl -si -X POST -H "Origin: http://localhost:4173" -d '{"k":"hello"}' https://ntfy.sh/projetopet-diag-test | head -20 || true
+      - run: |
+          getent ahosts 0.peerjs.com || true
+      - run: |
+          node tests/diag/pj.mjs || true
+      - run: |
+          curl -si -X POST -H 'Origin: http://localhost:4173' -d '{"k":"hello"}' https://ntfy.sh/projetopet-diag-test | head -20 || true
