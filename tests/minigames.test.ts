@@ -46,3 +46,29 @@ describe("todos os mini-games", () => {
     }, 60000);
   }
 });
+
+describe("treino: pausar e sair", () => {
+  it("pausado o tempo não anda, e sair devolve quit sem vencedor", async () => {
+    const controls: import("../src/minigames/_base/MiniGame").MiniGameControls = {};
+    const run = runMinigame("raquetada", {
+      canvas: fakeCanvas(),
+      characters: ["coelho", "gato"],
+      rng: createRng(5),
+      auto: true,
+      speed: 20,
+      controls,
+    });
+    await new Promise((r) => setTimeout(r, 400));
+    controls.pause!();
+    expect(controls.isPaused!()).toBe(true);
+    await new Promise((r) => setTimeout(r, 50));
+    const r1 = await Promise.race([run, new Promise((r) => setTimeout(() => r("ainda pausado"), 600))]);
+    expect(r1).toBe("ainda pausado");
+    controls.resume!();
+    expect(controls.isPaused!()).toBe(false);
+    controls.quit!();
+    const r = await run;
+    expect(r.quit).toBe(true);
+    expect(r.winner).toBe(-1);
+  });
+});

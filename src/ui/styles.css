@@ -1139,3 +1139,24 @@ button:disabled {
   font: 500 14px / 1.3 var(--font);
   color: #355;
 }
+
+/* Treino: pausar e sair, encostados na borda direita, em cima da linha do meio */
+.mgcontrols {
+  position: absolute;
+  right: max(8px, env(safe-area-inset-right));
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  z-index: 40;
+  pointer-events: auto;
+}
+.mgcontrols button {
+  min-height: 0;
+  padding: 8px 12px;
+  font-size: 15px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 2px 8px rgba(13, 52, 70, 0.25);
+}

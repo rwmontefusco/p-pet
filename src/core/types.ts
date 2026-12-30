@@ -132,4 +132,6 @@ export interface MiniGameResult {
   winner: PlayerIndex | -1;
   seconds: number;
   hitCap: boolean;
+  /** Saiu no meio (só no treino): não houve vencedor de verdade. */
+  quit?: boolean;
 }

@@ -25,6 +25,15 @@ export interface MiniGameContext {
    * com u, v de 0 a 1 sobre este canvas. Devolve a função que para de ouvir.
    */
   net?: { remote: (cb: (p: RemotePointer) => void) => () => void };
+  /** Treino: a base preenche este objeto com pausar, continuar e sair, para os botões da tela. */
+  controls?: MiniGameControls;
+}
+
+export interface MiniGameControls {
+  pause?: () => void;
+  resume?: () => void;
+  quit?: () => void;
+  isPaused?: () => boolean;
 }
 
 export interface RemotePointer {
@@ -76,6 +85,7 @@ export abstract class MiniGame {
   private phaseTime = 0;
   private router: TouchRouter | null = null;
   private offNet: (() => void) | null = null;
+  private paused = false;
   private resolve: ((r: MiniGameResult) => void) | null = null;
   private result: MiniGameResult | null = null;
   private raf = 0;
@@ -124,7 +134,7 @@ export abstract class MiniGame {
       this.mg.canvas,
       mode,
       (e) => {
-        if (this.phase === "play") this.onPointer(e);
+        if (this.phase === "play" && !this.paused) this.onPointer(e);
       },
       !!this.mg.net,
     );
@@ -133,6 +143,22 @@ export abstract class MiniGame {
         const r = this.mg.canvas.getBoundingClientRect();
         this.router?.inject(p.k, p.u * r.width, p.v * r.height, p.i);
       }) ?? null;
+    const c = this.mg.controls;
+    if (c) {
+      c.pause = () => {
+        this.paused = true;
+      };
+      c.resume = () => {
+        this.paused = false;
+      };
+      c.isPaused = () => this.paused;
+      c.quit = () => {
+        if (!this.resolve) return;
+        this.dispose();
+        this.resolve({ winner: -1, seconds: Math.round(this.elapsed * 10) / 10, hitCap: false, quit: true });
+        this.resolve = null;
+      };
+    }
     this.onStart();
     this.lastTs = performance.now();
     this.raf = requestAnimationFrame((ts) => this.frame(ts));
@@ -185,6 +211,13 @@ export abstract class MiniGame {
   }
 
   private frame(ts: number): void {
+    if (this.paused) {
+      this.lastTs = ts;
+      this.draw();
+      this.drawPaused();
+      this.raf = requestAnimationFrame((t2) => this.frame(t2));
+      return;
+    }
     const real = Math.min(0.05, (ts - this.lastTs) / 1000);
     const dt = real * this.mg.speed;
     this.lastTs = ts;
@@ -292,6 +325,23 @@ export abstract class MiniGame {
       g.setTransform(d, 0, 0, d, 0, 0);
       g.fillStyle = INK;
       g.fillRect(0, this.h - 3, this.w, 6);
+    }
+  }
+
+  /** Tela de pausa: escurece tudo e escreve Pausado nas duas metades, cada uma virada para o seu jogador. */
+  private drawPaused(): void {
+    const g = this.ctx2d;
+    const d = this.dpr();
+    g.save();
+    g.setTransform(d, 0, 0, d, 0, 0);
+    g.fillStyle = "rgba(13,52,70,.6)";
+    g.fillRect(0, 0, this.w, this.H);
+    g.restore();
+    for (const p of [0, 1] as PlayerIndex[]) {
+      g.save();
+      this.halfTransform(p);
+      this.text(t("minigame.paused"), this.w / 2, this.h * 0.5, 34, "#ffffff");
+      g.restore();
     }
   }
 

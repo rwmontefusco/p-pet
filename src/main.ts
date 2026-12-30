@@ -11,7 +11,7 @@ import { createMatch, resumeCtx } from "./core/match";
 import { createRng, randomSeed } from "./core/rng";
 import type { BoardData, CharacterId, RuleCtx } from "./core/types";
 import { t } from "./i18n/t";
-import type { MiniGameContext } from "./minigames/_base/MiniGame";
+import type { MiniGameContext, MiniGameControls } from "./minigames/_base/MiniGame";
 import { runMinigame } from "./minigames/registry";
 import { joinFromHash, netLobby } from "./net/lobby";
 import { type NetEnv, runGuest, runHost } from "./net/session";
@@ -52,6 +52,7 @@ async function boot(): Promise<void> {
     id: string,
     opts: { characters: [CharacterId, CharacterId]; seed: number },
     net?: MiniGameContext["net"],
+    controls?: MiniGameContext["controls"],
   ) => {
     mgCanvas.classList.add("on");
     ui.classList.add("mg-on");
@@ -63,6 +64,7 @@ async function boot(): Promise<void> {
         speed: debug.speed,
         characters: opts.characters,
         net,
+        controls,
       });
     } finally {
       mgCanvas.classList.remove("on");
@@ -95,7 +97,11 @@ async function boot(): Promise<void> {
         MINIGAMES.filter((m) => m.enabled),
       );
       if (!id) return;
-      const r = await runMg(id, { characters: ["coelho", "gato"], seed: randomSeed() });
+      const controls: MiniGameControls = {};
+      const bar = practiceControls(ui, controls);
+      const r = await runMg(id, { characters: ["coelho", "gato"], seed: randomSeed() }, undefined, controls);
+      bar.remove();
+      if (r.quit) continue;
       const box = el("div", "banner");
       box.innerHTML = `<div>${esc(t(minigameById(id).nameKey))}<small>${esc(r.winner === -1 ? t("minigame.tie") : t(r.winner === 0 ? "player.1" : "player.2"))} · ${r.seconds}s</small></div>`;
       ui.append(box);
@@ -172,6 +178,29 @@ async function boot(): Promise<void> {
     rematch = end === "rematch" ? chars : null;
     scene.overview();
   }
+}
+
+/** Botões do treino sobre o mini-game: pausar ou continuar, e sair de volta para a lista. */
+function practiceControls(ui: HTMLElement, controls: MiniGameControls): HTMLElement {
+  const bar = el("div", "mgcontrols");
+  bar.innerHTML = `<button data-c="pause" data-testid="mg-pause">${esc(t("practice.pause"))}</button>
+    <button data-c="quit" data-testid="mg-quit">${esc(t("practice.quit"))}</button>`;
+  const pause = bar.querySelector<HTMLButtonElement>('[data-c="pause"]')!;
+  bar.addEventListener("click", (e) => {
+    const c = (e.target as HTMLElement).closest<HTMLElement>("[data-c]")?.dataset.c;
+    if (c === "quit") controls.quit?.();
+    if (c === "pause") {
+      if (controls.isPaused?.()) {
+        controls.resume?.();
+        pause.textContent = t("practice.pause");
+      } else {
+        controls.pause?.();
+        pause.textContent = t("practice.resume");
+      }
+    }
+  });
+  ui.append(bar);
+  return bar;
 }
 
 /** Abre um mini-game sozinho, em loop, para testar sem passar pelo tabuleiro. */
