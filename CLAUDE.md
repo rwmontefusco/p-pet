@@ -62,7 +62,7 @@ Teclado no computador: A ou Espaço = toque do jogador 1, L ou Enter = toque do 
 ## Verificar antes de dizer que terminou
 1. `npm run check` passa.
 2. `npm run dev` + `npm run e2e` chega ao resultado sem erro no console.
-3. Mudou mini-game: abra `?mg=<id>&auto` e veja os prints.
+3. Mudou mini-game: abra pelo botão Treinar mini-games, ou `?mg=<id>&auto`, e veja os prints.
 
 ## Rede (dois aparelhos no mesmo Wi-Fi)
 - **Anfitrião manda em tudo.** Quem cria a sala é o jogador 1 e roda o `MatchFlow`, as regras, o RNG e os

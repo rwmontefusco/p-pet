@@ -6,7 +6,7 @@ import { loadSavedMatch } from "./app/persist";
 import { attachTelemetry, exportLog } from "./app/telemetry";
 import { BoardScene } from "./board/BoardScene";
 import { BOARDS, boardById } from "./content/boards";
-import { ENABLED_MINIGAMES, minigameById } from "./content/minigames";
+import { ENABLED_MINIGAMES, MINIGAMES, minigameById } from "./content/minigames";
 import { createMatch, resumeCtx } from "./core/match";
 import { createRng, randomSeed } from "./core/rng";
 import type { BoardData, CharacterId, RuleCtx } from "./core/types";
@@ -17,7 +17,7 @@ import { joinFromHash, netLobby } from "./net/lobby";
 import { type NetEnv, runGuest, runHost } from "./net/session";
 import { el, esc } from "./ui/dom";
 import { Hud } from "./ui/hud";
-import { bonusScreen, mapScreen, pickScreen, resultsScreen, titleScreen } from "./ui/screens";
+import { bonusScreen, mapScreen, pickScreen, practiceScreen, resultsScreen, titleScreen } from "./ui/screens";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -87,6 +87,22 @@ async function boot(): Promise<void> {
       /* conexão caiu: o aviso já está na tela */
     }
   };
+  /** Treino: abre um mini-game direto, mostra quem venceu e volta para a lista. */
+  const practice = async () => {
+    for (;;) {
+      const id = await practiceScreen(
+        ui,
+        MINIGAMES.filter((m) => m.enabled),
+      );
+      if (!id) return;
+      const r = await runMg(id, { characters: ["coelho", "gato"], seed: randomSeed() });
+      const box = el("div", "banner");
+      box.innerHTML = `<div>${esc(t(minigameById(id).nameKey))}<small>${esc(r.winner === -1 ? t("minigame.tie") : t(r.winner === 0 ? "player.1" : "player.2"))} · ${r.seconds}s</small></div>`;
+      ui.append(box);
+      await new Promise((res) => setTimeout(res, 1400 / debug.speed));
+      box.remove();
+    }
+  };
   const offer = joinFromHash(location.hash);
   if (offer) {
     history.replaceState(null, "", `${location.pathname}${location.search}`);
@@ -110,6 +126,10 @@ async function boot(): Promise<void> {
       const go = await titleScreen(ui, !!saved, debug.auto, !!debug.net);
       if (go === "net") {
         await playNet(null);
+        continue;
+      }
+      if (go === "practice") {
+        await practice();
         continue;
       }
       if (go === "resume" && saved) {

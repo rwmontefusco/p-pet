@@ -22,7 +22,7 @@ function fakeCanvas(): HTMLCanvasElement {
 
 describe("todos os mini-games", () => {
   it("cada mini-game ligado tem implementação e textos", () => {
-    expect(ENABLED_MINIGAMES).toHaveLength(6);
+    expect(ENABLED_MINIGAMES).toHaveLength(17);
     for (const m of MINIGAMES) {
       expect(isImplemented(m.id)).toBe(true);
       expect(ptBR).toHaveProperty(m.nameKey);

@@ -35,8 +35,11 @@ Precisa de HTTPS (câmera e WebRTC), então teste pelo GitHub Pages, não pela p
   pela praia ou pela ponte, câmera que segue o bicho da vez e gira para o jogador 2.
 - Casas azul, vermelha, item, sorte (roleta de moedas ou troca de lugar) e loja. Estrela por 20 moedas
   que muda de lugar.
-- 6 mini-games: Pega o Petisco, Hóquei de Patinhas, Pênalti de Coco, Memória do Pet Shop, Quatro na
-  Linha (os 5 do GDD) e Cabo de Guerra. Sorteio sem repetição, teto de 90 s, recompensa e penalidade do GDD.
+- 17 mini-games: Pega o Petisco, Hóquei de Patinhas, Pênalti de Coco, Memória do Pet Shop, Quatro na
+  Linha, Cabo de Guerra, Bicho Secreto, Velha Gigante, Bolinha no Copo, Raquetada, Par Relâmpago,
+  Fliperama, Flecha Certa, Gira-Gravidade, Muralha, Guerra de Almofadas e Barquinhos. Sorteio sem
+  repetição, teto de 90 s, recompensa e penalidade do GDD.
+- **Treinar mini-games** na tela inicial: abre qualquer mini-game direto, sem tabuleiro, e volta para a lista.
 - Os 4 itens do GDD: Dado Duplo, Troca-Troca, Ímã de Moedas e Escudo de Pelúcia. Loja com escolha.
 - Feedback visual: moedas ganhas e gastas sobem e caem do placar, estrela ganha com explosão no meio da
   tela, cartão grande de item usado (e aviso para o rival), clarão vermelho, tremida e vibração em erro,

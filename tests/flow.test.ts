@@ -176,3 +176,20 @@ describe("telas", () => {
     expect(await pick).toEqual(["gato", "cachorro"]);
   });
 });
+
+describe("treino de mini-games", () => {
+  it("lista todos os mini-games ligados e devolve o escolhido", async () => {
+    const { MINIGAMES } = await import("../src/content/minigames");
+    const { practiceScreen } = await import("../src/ui/screens");
+    document.body.innerHTML = `<div id="ui"></div>`;
+    const ui = document.getElementById("ui")!;
+    const games = MINIGAMES.filter((m) => m.enabled);
+    const pick = practiceScreen(ui, games);
+    expect(ui.querySelectorAll(".mgcard").length).toBe(games.length);
+    ui.querySelector<HTMLButtonElement>('[data-mg="muralha"]')!.click();
+    expect(await pick).toBe("muralha");
+    const back = practiceScreen(ui, games);
+    ui.querySelector<HTMLButtonElement>('[data-mg=""]')!.click();
+    expect(await back).toBeNull();
+  });
+});

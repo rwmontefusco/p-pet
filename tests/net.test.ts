@@ -12,7 +12,6 @@ function linkPair(): [Link, Link] {
     let handlers: ((m: NetMsg) => void)[] = [];
     let backlog: NetMsg[] = [];
     const closers: (() => void)[] = [];
-    const peer: { deliver: (m: NetMsg) => void; closed: () => void } | null = null;
     let open = true;
     const api = {
       deliver(m: NetMsg) {

@@ -35,7 +35,7 @@ export function titleScreen(
   canResume: boolean,
   auto: boolean,
   net = false,
-): Promise<"play" | "resume" | "net"> {
+): Promise<"play" | "resume" | "net" | "practice"> {
   const s = el("div", "screen title");
   const cast = CHARACTERS.map((c) => animalSvg(c.id)).join("");
   s.innerHTML = `<div class="box">
@@ -45,13 +45,14 @@ export function titleScreen(
     ${canResume ? `<button data-go="resume">${esc(t("app.resume"))}</button>` : ""}
     <button class="primary" data-go="play">${esc(t("app.play"))}</button>
     ${framed() ? "" : `<button data-go="net" data-testid="play-net">${esc(t("app.play_net"))}</button>`}
+    <button data-go="practice" data-testid="practice">${esc(t("app.practice"))}</button>
     <p class="hint">${esc(t("app.hint"))}</p>
   </div>`;
   host.append(s);
   return new Promise((resolve) => {
     s.addEventListener("click", (e) => {
       const go = (e.target as HTMLElement).closest<HTMLElement>("[data-go]")?.dataset.go;
-      if (go === "play" || go === "resume" || go === "net") {
+      if (go === "play" || go === "resume" || go === "net" || go === "practice") {
         s.remove();
         resolve(go);
       }
@@ -229,4 +230,30 @@ export function waitScreen(host: HTMLElement, text: string): () => void {
   s.innerHTML = `<div class="box"><p class="status">${esc(text)}</p></div>`;
   host.append(s);
   return () => s.remove();
+}
+
+/** Treino: lista de todos os mini-games. Toque num para jogar uma vez, sem tabuleiro. null = voltar. */
+export function practiceScreen(
+  host: HTMLElement,
+  games: readonly { id: string; nameKey: string; instructionKey: string }[],
+): Promise<string | null> {
+  const s = el("div", "screen title practice");
+  s.innerHTML = `<div class="box"><h1 class="small">${esc(t("practice.title"))}</h1>
+    <p class="hint">${esc(t("practice.hint"))}</p>
+    <div class="mglist">${games
+      .map(
+        (g) =>
+          `<button class="mgcard" data-mg="${esc(g.id)}"><b>${esc(t(g.nameKey))}</b><span>${esc(t(g.instructionKey))}</span></button>`,
+      )
+      .join("")}</div>
+    <button data-mg="">${esc(t("net.back"))}</button></div>`;
+  host.append(s);
+  return new Promise((resolve) => {
+    s.addEventListener("click", (e) => {
+      const b = (e.target as HTMLElement).closest<HTMLElement>("[data-mg]");
+      if (!b) return;
+      s.remove();
+      resolve(b.dataset.mg || null);
+    });
+  });
 }
