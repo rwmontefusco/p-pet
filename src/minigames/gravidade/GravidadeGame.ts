@@ -142,8 +142,14 @@ export class GravidadeGame extends MiniGame {
   protected drawHalf(p: PlayerIndex): void {
     const g = this.ctx2d;
     const r = this.runners[p];
-    g.fillStyle = "#2b2d5e";
-    g.fillRect(0, 0, this.w, this.h);
+    this.fillGradient(0, 0, this.w, this.h, "#1f2147", "#3b3f86");
+    // Estrelinhas que passam devagar ao fundo.
+    g.fillStyle = "rgba(255,255,255,.35)";
+    for (let i = 0; i < 14; i++) {
+      const x = (((i * 97) % 400) / 400) * this.w * 1.3 - ((r.dist * 0.15) % (this.w * 1.3));
+      const xx = x < -10 ? x + this.w * 1.3 : x;
+      g.fillRect(xx, this.ceil + (((i * 53) % 100) / 100) * (this.floor - this.ceil), 2, 2);
+    }
     g.fillStyle = "#8b7cf6";
     g.fillRect(0, this.floor, this.w, this.h - this.floor);
     g.fillRect(0, 0, this.w, this.ceil);

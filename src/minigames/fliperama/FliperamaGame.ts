@@ -234,8 +234,7 @@ export class FliperamaGame extends MiniGame {
   protected drawHalf(p: PlayerIndex): void {
     const g = this.ctx2d;
     const tb = this.tables[p];
-    g.fillStyle = "#1d2b53";
-    g.fillRect(0, 0, this.w, this.h);
+    this.fillGradient(0, 0, this.w, this.h, "#141d3b", "#2c4180");
     const [pl, pr] = this.pivots();
     g.strokeStyle = "#7ee8fa";
     g.lineWidth = 8;
@@ -247,10 +246,14 @@ export class FliperamaGame extends MiniGame {
     g.lineTo(pr.x, pr.y);
     g.stroke();
     this.bumpers().forEach((b, i) => {
+      g.save();
+      g.shadowColor = tb.glow[i]! > 0 ? "#ffd23f" : "rgba(255,107,90,.6)";
+      g.shadowBlur = 10 + tb.glow[i]! * 24;
       g.fillStyle = tb.glow[i]! > 0 ? "#ffd23f" : "#ff6b5a";
       g.beginPath();
       g.arc(b.x, b.y, b.r * (1 + tb.glow[i]! * 0.15), 0, Math.PI * 2);
       g.fill();
+      g.restore();
       g.fillStyle = "#fff";
       g.beginPath();
       g.arc(b.x, b.y, b.r * 0.4, 0, Math.PI * 2);
@@ -266,10 +269,16 @@ export class FliperamaGame extends MiniGame {
       g.lineTo(tp.x, tp.y);
       g.stroke();
     }
-    g.fillStyle = "#e8f7fb";
-    g.beginPath();
-    g.arc(tb.x, tb.y, this.r, 0, Math.PI * 2);
-    g.fill();
+    this.shadowed(
+      () => {
+        g.fillStyle = "#e8f7fb";
+        g.beginPath();
+        g.arc(tb.x, tb.y, this.r, 0, Math.PI * 2);
+        g.fill();
+      },
+      12,
+      0,
+    );
     const left = Math.max(0, Math.ceil(SECONDS - this.elapsed));
     this.text(`${tb.score}`, this.w * 0.5, this.h * 0.1, 30, "#ffffff");
     this.text(

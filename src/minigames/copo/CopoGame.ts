@@ -147,10 +147,16 @@ export class CopoGame extends MiniGame {
     g.fillRect(this.w / 2 - 2, this.h * 0.06, 4, this.h * 0.88);
     const r = this.cupR;
     for (const c of this.cups[p]) {
-      g.fillStyle = c.in ? "rgba(255,255,255,.35)" : "#ff6b5a";
-      g.beginPath();
-      g.arc(c.x, c.y, r, 0, Math.PI * 2);
-      g.fill();
+      this.shadowed(
+        () => {
+          g.fillStyle = c.in ? "rgba(255,255,255,.35)" : "#ff6b5a";
+          g.beginPath();
+          g.arc(c.x, c.y, r, 0, Math.PI * 2);
+          g.fill();
+        },
+        c.in ? 0 : 8,
+        3,
+      );
       if (!c.in) {
         g.fillStyle = "#ffe0d6";
         g.beginPath();

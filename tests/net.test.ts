@@ -150,12 +150,15 @@ describe("partida em dois aparelhos (conexão em memória)", () => {
     const hostEnv = env(hostUi, hostLog, true);
     const guestEnv = env(guestUi, guestLog, false);
     let guestSawWinner = false;
-    const winnerWatch = setInterval(() => {
+    // Observa o DOM em vez de consultar de tempos em tempos: a tela de vencedor pode
+    // durar menos que o intervalo antes de o clique em "início" tirá-la.
+    const winnerWatch = new MutationObserver(() => {
       if (guestUi.querySelector('[data-testid="winner"]')) guestSawWinner = true;
-    }, 20);
+    });
+    winnerWatch.observe(guestUi, { childList: true, subtree: true });
     await Promise.all([runHost(hostLink, hostEnv), runGuest(guestLink, guestEnv)]);
     clearInterval(homeClicker);
-    clearInterval(winnerWatch);
+    winnerWatch.disconnect();
 
     expect(sentToGuest).toContain("start");
     expect(sentToGuest).toContain("scene.hop");

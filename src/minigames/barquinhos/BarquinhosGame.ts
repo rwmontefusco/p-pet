@@ -130,8 +130,19 @@ export class BarquinhosGame extends MiniGame {
 
   protected drawHalf(p: PlayerIndex): void {
     const g = this.ctx2d;
-    g.fillStyle = "#1fb5c9";
-    g.fillRect(0, 0, this.w, this.h);
+    this.fillGradient(0, 0, this.w, this.h, "#1a8fb0", "#5fd3e6");
+    // Ondinhas no mar.
+    g.strokeStyle = "rgba(255,255,255,.16)";
+    g.lineWidth = 3;
+    for (let y = 18; y < this.h; y += 38) {
+      g.beginPath();
+      for (let x = -20; x < this.w + 20; x += 8) {
+        const yy = y + Math.sin((x + this.elapsed * 40) / 22) * 4;
+        if (x === -20) g.moveTo(x, yy);
+        else g.lineTo(x, yy);
+      }
+      g.stroke();
+    }
     const { x0, y0, cell } = this.grid();
     const sunkCells = new Set(
       this.fleets[other(p)].filter((ship) => ship.every((x) => this.shots[p][x] === "hit")).flat(),

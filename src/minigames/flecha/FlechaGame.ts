@@ -115,8 +115,7 @@ export class FlechaGame extends MiniGame {
   protected drawHalf(p: PlayerIndex): void {
     const g = this.ctx2d;
     const l = this.lanes[p];
-    g.fillStyle = "#bfe7a5";
-    g.fillRect(0, 0, this.w, this.h);
+    this.fillGradient(0, 0, this.w, this.h, "#9fd685", "#d9f3c4");
     const tx = this.targetX(l);
     const ty = this.targetY;
     const rings: [number, string][] = [
@@ -126,6 +125,15 @@ export class FlechaGame extends MiniGame {
     ];
     g.fillStyle = "#7a5230";
     g.fillRect(tx - 4, ty, 8, this.R * 1.3);
+    g.save();
+    g.shadowColor = "rgba(13,52,70,.3)";
+    g.shadowBlur = 12;
+    g.shadowOffsetY = 5;
+    g.fillStyle = "#ffffff";
+    g.beginPath();
+    g.arc(tx, ty, this.R, 0, Math.PI * 2);
+    g.fill();
+    g.restore();
     for (const [k, c] of rings) {
       g.fillStyle = c;
       g.beginPath();

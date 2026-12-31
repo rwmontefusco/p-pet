@@ -5,6 +5,7 @@ import type { Rng } from "../../core/rng";
 import type { CharacterId, MiniGameResult, PlayerIndex } from "../../core/types";
 import { t } from "../../i18n/t";
 import { animalSvg } from "../../ui/icons";
+import { mgIcon } from "../../ui/mgIcons";
 import { type PlayerPointer, TouchRouter } from "./TouchRouter";
 
 export const P_COLORS = ["#2f7cf6", "#f04848"] as const;
@@ -98,10 +99,12 @@ export abstract class MiniGame {
   private shake: [number, number] = [0, 0];
   private floaters: [Floater[], Floater[]] = [[], []];
   protected faces: (HTMLImageElement | null)[];
+  private icon: HTMLImageElement | null = null;
 
   constructor(protected mg: MiniGameContext) {
     this.ctx2d = mg.canvas.getContext("2d")!;
     this.faces = mg.characters.map((c) => svgImage(animalSvg(c)));
+    this.icon = svgImage(mgIcon(mg.def.id).svg);
   }
 
   // ---- ganchos do mini-game ----
@@ -289,9 +292,9 @@ export abstract class MiniGame {
         g.rotate(Math.PI);
       }
       if (s) g.translate((Math.random() - 0.5) * s, (Math.random() - 0.5) * s);
-      g.fillStyle = P_SOFT[p];
-      g.fillRect(0, 0, this.w, this.H);
+      this.backdrop(p, this.w, this.H);
       this.drawTurn(p);
+      this.drawHint(p, this.w, this.H);
       this.drawFx(p, this.w, this.H);
       g.restore();
       return;
@@ -310,12 +313,10 @@ export abstract class MiniGame {
       g.beginPath();
       g.rect(0, 0, this.w, this.h);
       g.clip();
-      if (this.layout !== "shared") {
-        g.fillStyle = P_SOFT[p];
-        g.fillRect(0, 0, this.w, this.h);
-      }
+      if (this.layout !== "shared") this.backdrop(p, this.w, this.h);
       if (this.layout === "turns") this.drawTurnWaiting(p);
       else this.drawHalf(p);
+      if (this.phase === "play" && this.layout !== "turns") this.drawHint(p, this.w, this.h);
       this.drawFx(p, this.w, this.h);
       if (this.phase === "intro") this.drawIntro(p);
       if (this.phase === "outro") this.drawOutro(p);
@@ -399,21 +400,142 @@ export abstract class MiniGame {
     }
   }
 
+  /** Fundo da metade do jogador: degradê da cor dele com bolinhas bem leves. */
+  private backdrop(p: PlayerIndex, w: number, h: number): void {
+    const g = this.ctx2d;
+    const grad = g.createLinearGradient(0, 0, 0, h);
+    grad.addColorStop(0, "#ffffff");
+    grad.addColorStop(1, P_SOFT[p]);
+    g.fillStyle = grad;
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = p === 0 ? "rgba(47,124,246,.07)" : "rgba(240,72,72,.07)";
+    const step = 34;
+    for (let y = step / 2; y < h; y += step)
+      for (let x = ((y / step) % 2) * (step / 2) + step / 4; x < w; x += step) {
+        g.beginPath();
+        g.arc(x, y, 3, 0, Math.PI * 2);
+        g.fill();
+      }
+  }
+
+  /** Degradê vertical num retângulo. Para fundos de mini-game no lugar da cor chapada. */
+  protected fillGradient(x: number, y: number, w: number, h: number, top: string, bottom: string): void {
+    const g = this.ctx2d;
+    const grad = g.createLinearGradient(0, y, 0, y + h);
+    grad.addColorStop(0, top);
+    grad.addColorStop(1, bottom);
+    g.fillStyle = grad;
+    g.fillRect(x, y, w, h);
+  }
+
+  /** Desenha com uma sombra macia embaixo (bolas, peças, botões). */
+  protected shadowed(draw: () => void, blur = 10, dy = 4): void {
+    const g = this.ctx2d;
+    g.save();
+    g.shadowColor = "rgba(13,52,70,.28)";
+    g.shadowBlur = blur;
+    g.shadowOffsetY = dy;
+    draw();
+    g.restore();
+  }
+
+  /**
+   * Dica de como jogar nos primeiros segundos de jogo, embaixo da metade de cada um:
+   * uma pílula com o gesto. O texto vem de minigame.<id>.hint, se existir.
+   */
+  private drawHint(p: PlayerIndex, w: number, h: number): void {
+    const key = `minigame.${this.mg.def.id}.hint`;
+    const text = t(key);
+    if (text === key || this.elapsed > 2.6) return;
+    const g = this.ctx2d;
+    const a = Math.min(1, (2.6 - this.elapsed) / 0.6);
+    g.save();
+    g.globalAlpha = a;
+    g.font = `600 17px Fredoka, system-ui, sans-serif`;
+    const tw = g.measureText(text).width + 56;
+    const y = h * 0.72;
+    g.fillStyle = "rgba(13,52,70,.82)";
+    g.beginPath();
+    g.roundRect(w / 2 - tw / 2, y - 21, tw, 42, 21);
+    g.fill();
+    // Dedinho que pulsa ao lado do texto.
+    const pulse = 1 + Math.sin(this.elapsed * 8) * 0.18;
+    g.fillStyle = P_COLORS[p];
+    g.beginPath();
+    g.arc(w / 2 - tw / 2 + 22, y, 8 * pulse, 0, Math.PI * 2);
+    g.fill();
+    g.restore();
+    g.save();
+    g.globalAlpha = a;
+    this.text(text, w / 2 + 12, y + 1, 17, "#ffffff", 600);
+    g.restore();
+  }
+
   private drawIntro(p: PlayerIndex): void {
     const g = this.ctx2d;
-    g.fillStyle = "rgba(255,255,255,.94)";
-    g.fillRect(0, 0, this.w, this.h);
-    this.drawFace(p, this.w / 2, this.h * 0.17, 64);
-    this.text(t(this.mg.def.nameKey), this.w / 2, this.h * 0.36, 30, P_COLORS[p]);
-    this.wrap(t(this.mg.def.instructionKey), this.w / 2, this.h * 0.52, 18, INK);
-    const left = Math.ceil(3 - this.phaseTime);
-    this.text(
-      left > 0 ? `${t("minigame.ready")} ${left}` : t("minigame.go"),
-      this.w / 2,
-      this.h * 0.82,
-      34,
-      INK,
+    const ic = mgIcon(this.mg.def.id);
+    const w = this.w;
+    const h = this.h;
+    g.fillStyle = ic.color;
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = "rgba(255,255,255,.12)";
+    for (let i = 0; i < 6; i++) {
+      g.beginPath();
+      g.arc((i * w) / 5, h * (i % 2 ? 0.1 : 0.95), w * 0.18, 0, Math.PI * 2);
+      g.fill();
+    }
+    // Cartão branco no meio.
+    const cx = w * 0.06;
+    const cy = h * 0.07;
+    const cw = w * 0.88;
+    const ch = h * 0.86;
+    this.shadowed(
+      () => {
+        g.fillStyle = "#ffffff";
+        g.beginPath();
+        g.roundRect(cx, cy, cw, ch, 26);
+        g.fill();
+      },
+      18,
+      6,
     );
+    const iconR = Math.min(h * 0.11, 46);
+    g.fillStyle = ic.color;
+    g.beginPath();
+    g.arc(w / 2, cy + iconR + 12, iconR, 0, Math.PI * 2);
+    g.fill();
+    const img = this.icon;
+    if (img?.complete && img.naturalWidth)
+      g.drawImage(img, w / 2 - iconR * 0.8, cy + 12 + iconR * 0.2, iconR * 1.6, iconR * 1.6);
+    this.drawFace(p, cx + 34, cy + 34, 44);
+    const nameY = cy + iconR * 2 + 40;
+    this.text(t(this.mg.def.nameKey), w / 2, nameY, 28, INK);
+    const mode = t(this.mg.def.mode === "turns" ? "practice.turns" : "practice.together");
+    g.font = `600 13px Fredoka, system-ui, sans-serif`;
+    const mw = g.measureText(mode).width + 22;
+    g.fillStyle = P_SOFT[p];
+    g.beginPath();
+    g.roundRect(w / 2 - mw / 2, nameY + 18, mw, 24, 12);
+    g.fill();
+    this.text(mode, w / 2, nameY + 31, 13, P_COLORS[p], 600);
+    this.wrap(t(this.mg.def.instructionKey), w / 2, nameY + 66, 17, "#44606c");
+    // Contagem: número dentro de um anel que esvazia a cada segundo.
+    const left = Math.ceil(3 - this.phaseTime);
+    const frac = 1 - (this.phaseTime % 1);
+    const ry = cy + ch - Math.min(52, h * 0.13);
+    const rr = Math.min(32, h * 0.08);
+    g.lineWidth = 7;
+    g.strokeStyle = "rgba(13,52,70,.12)";
+    g.beginPath();
+    g.arc(w / 2, ry, rr, 0, Math.PI * 2);
+    g.stroke();
+    g.strokeStyle = P_COLORS[p];
+    g.lineCap = "round";
+    g.beginPath();
+    g.arc(w / 2, ry, rr, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * frac);
+    g.stroke();
+    g.lineCap = "butt";
+    this.text(left > 0 ? String(left) : t("minigame.go"), w / 2, ry + 1, left > 0 ? 30 : 20, INK);
   }
 
   private drawOutro(p: PlayerIndex): void {

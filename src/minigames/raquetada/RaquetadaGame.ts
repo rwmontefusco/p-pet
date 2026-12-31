@@ -128,20 +128,38 @@ export class RaquetadaGame extends MiniGame {
 
   protected override drawWorld(): void {
     const g = this.ctx2d;
-    g.fillStyle = "#0f5d6e";
-    g.fillRect(0, 0, this.w, this.H);
+    this.fillGradient(0, 0, this.w, this.H, "#0b4553", "#16798c");
     g.fillStyle = "rgba(255,255,255,.25)";
     for (let x = 8; x < this.w; x += 26) g.fillRect(x, this.H / 2 - 2, 14, 4);
+    g.strokeStyle = "rgba(255,255,255,.18)";
+    g.lineWidth = 3;
+    g.strokeRect(6, 6, this.w - 12, this.H - 12);
     for (const p of [0, 1] as PlayerIndex[]) {
-      g.fillStyle = P_COLORS[p];
+      this.shadowed(() => {
+        g.fillStyle = P_COLORS[p];
+        g.beginPath();
+        g.roundRect(this.pad[p] - this.padW / 2, this.padY[p] - 9, this.padW, 18, 9);
+        g.fill();
+      });
+    }
+    // Rastro da bolinha: mostra a direção e a velocidade.
+    const b = this.ball;
+    for (let i = 4; i >= 1; i--) {
+      g.fillStyle = `rgba(255,210,63,${0.12 * (5 - i)})`;
       g.beginPath();
-      g.roundRect(this.pad[p] - this.padW / 2, this.padY[p] - 9, this.padW, 18, 9);
+      g.arc(b.x - b.vx * 0.012 * i, b.y - b.vy * 0.012 * i, this.br * (1 - i * 0.12), 0, Math.PI * 2);
       g.fill();
     }
-    g.fillStyle = "#ffd23f";
-    g.beginPath();
-    g.arc(this.ball.x, this.ball.y, this.br, 0, Math.PI * 2);
-    g.fill();
+    this.shadowed(
+      () => {
+        g.fillStyle = "#ffd23f";
+        g.beginPath();
+        g.arc(b.x, b.y, this.br, 0, Math.PI * 2);
+        g.fill();
+      },
+      14,
+      0,
+    );
   }
 
   protected drawHalf(p: PlayerIndex): void {

@@ -139,8 +139,7 @@ export class MuralhaGame extends MiniGame {
 
   protected override drawWorld(): void {
     const g = this.ctx2d;
-    g.fillStyle = "#9fd8ef";
-    g.fillRect(0, 0, this.w, this.H);
+    this.fillGradient(0, 0, this.w, this.H, "#bfe6f7", "#86cbe8");
     for (const p of [0, 1] as PlayerIndex[]) {
       g.fillStyle = p === 0 ? "#d9e8ff" : "#ffdede";
       g.fillRect(0, p === 0 ? this.H * 0.74 : 0, this.w, this.H * 0.26);
@@ -151,11 +150,13 @@ export class MuralhaGame extends MiniGame {
       }
       if (this.blink[p] > 0 && Math.floor(this.blink[p] * 12) % 2) continue;
       const y = this.cy(p);
-      g.fillStyle = P_COLORS[p];
-      g.beginPath();
-      g.roundRect(this.x[p] - this.cw / 2, y - 14, this.cw, 28, 12);
-      g.fill();
-      g.fillRect(this.x[p] - 6, p === 0 ? y - 30 : y + 10, 12, 20);
+      this.shadowed(() => {
+        g.fillStyle = P_COLORS[p];
+        g.beginPath();
+        g.roundRect(this.x[p] - this.cw / 2, y - 14, this.cw, 28, 12);
+        g.fill();
+        g.fillRect(this.x[p] - 6, p === 0 ? y - 30 : y + 10, 12, 20);
+      });
     }
     g.fillStyle = "#ffffff";
     const cr = this.w * 0.07;
@@ -166,12 +167,16 @@ export class MuralhaGame extends MiniGame {
       g.arc(c.x, this.H / 2 - cr * 0.3, cr * 0.7, 0, Math.PI * 2);
       g.fill();
     }
+    g.save();
     for (const s of this.shots) {
+      g.shadowColor = P_COLORS[s.from];
+      g.shadowBlur = 10;
       g.fillStyle = P_COLORS[s.from];
       g.beginPath();
       g.arc(s.x, s.y, 6, 0, Math.PI * 2);
       g.fill();
     }
+    g.restore();
   }
 
   protected drawHalf(p: PlayerIndex): void {

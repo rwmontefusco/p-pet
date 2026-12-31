@@ -5,6 +5,7 @@ import type { BoardData, CharacterId, MatchState, PlayerIndex } from "../core/ty
 import { t } from "../i18n/t";
 import { el, esc, wait } from "./dom";
 import { animalSvg, STAR_SVG } from "./icons";
+import { mgIcon } from "./mgIcons";
 
 const PC = ["var(--p1)", "var(--p2)"];
 const HB = ["#d9e8ff", "#ffdede"];
@@ -232,21 +233,34 @@ export function waitScreen(host: HTMLElement, text: string): () => void {
   return () => s.remove();
 }
 
-/** Treino: lista de todos os mini-games. Toque num para jogar uma vez, sem tabuleiro. null = voltar. */
+/** Treino: grade de cards com todos os mini-games. Toque num para jogar uma vez, sem tabuleiro. null = voltar. */
 export function practiceScreen(
   host: HTMLElement,
-  games: readonly { id: string; nameKey: string; instructionKey: string }[],
+  games: readonly {
+    id: string;
+    nameKey: string;
+    instructionKey: string;
+    mode: string;
+    targetSeconds: number;
+  }[],
 ): Promise<string | null> {
-  const s = el("div", "screen title practice");
-  s.innerHTML = `<div class="box"><h1 class="small">${esc(t("practice.title"))}</h1>
-    <p class="hint">${esc(t("practice.hint"))}</p>
-    <div class="mglist">${games
-      .map(
-        (g) =>
-          `<button class="mgcard" data-mg="${esc(g.id)}"><b>${esc(t(g.nameKey))}</b><span>${esc(t(g.instructionKey))}</span></button>`,
-      )
-      .join("")}</div>
-    <button data-mg="">${esc(t("net.back"))}</button></div>`;
+  const s = el("div", "screen practice");
+  s.innerHTML = `<header class="phead">
+      <button class="back" data-mg="" aria-label="${esc(t("net.back"))}">‹ ${esc(t("net.back"))}</button>
+      <div><h1>${esc(t("practice.title"))}</h1><p>${esc(t("practice.hint"))}</p></div>
+    </header>
+    <div class="pscroll"><div class="mgrid">${games
+      .map((g) => {
+        const ic = mgIcon(g.id);
+        const mode = t(g.mode === "turns" ? "practice.turns" : "practice.together");
+        return `<button class="mgcard" data-mg="${esc(g.id)}" style="--mc:${ic.color}">
+          <span class="art">${ic.svg}</span>
+          <span class="body"><b>${esc(t(g.nameKey))}</b>
+          <span class="desc">${esc(t(g.instructionKey))}</span>
+          <span class="tags"><i>${esc(mode)}</i><i>~${g.targetSeconds} s</i></span></span>
+        </button>`;
+      })
+      .join("")}</div></div>`;
   host.append(s);
   return new Promise((resolve) => {
     s.addEventListener("click", (e) => {

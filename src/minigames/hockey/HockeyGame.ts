@@ -213,8 +213,8 @@ export class HockeyGame extends MiniGame {
   protected override drawWorld(): void {
     const g = this.ctx2d;
     const { w, H } = this;
-    g.fillStyle = "#e8f7fb";
-    g.fillRect(0, 0, w, H);
+    this.fillGradient(0, 0, w, H / 2, "#f3d9dc", "#eef9fc");
+    this.fillGradient(0, H / 2, w, H / 2, "#eef9fc", "#d9e8ff");
     g.strokeStyle = "#9fd8e6";
     g.lineWidth = 4;
     g.beginPath();
@@ -225,25 +225,37 @@ export class HockeyGame extends MiniGame {
     g.arc(w / 2, H / 2, w * 0.16, 0, Math.PI * 2);
     g.stroke();
     // gols: o de baixo é do jogador 1, o de cima do jogador 2
-    g.fillStyle = P_COLORS[0];
-    g.fillRect(w / 2 - this.goalHalf, H - 8, this.goalHalf * 2, 8);
-    g.fillStyle = P_COLORS[1];
-    g.fillRect(w / 2 - this.goalHalf, 0, this.goalHalf * 2, 8);
+    for (const p of [0, 1] as PlayerIndex[]) {
+      g.save();
+      g.shadowColor = P_COLORS[p];
+      g.shadowBlur = 16;
+      g.fillStyle = P_COLORS[p];
+      g.fillRect(w / 2 - this.goalHalf, p === 0 ? H - 10 : 0, this.goalHalf * 2, 10);
+      g.restore();
+    }
     g.strokeStyle = INK;
     g.lineWidth = 6;
     g.strokeRect(3, 3, w - 6, H - 6);
     // disco
-    g.fillStyle = INK;
-    g.beginPath();
-    g.arc(this.puck.x, this.puck.y, this.pr, 0, Math.PI * 2);
-    g.fill();
+    this.shadowed(() => {
+      g.fillStyle = INK;
+      g.beginPath();
+      g.arc(this.puck.x, this.puck.y, this.pr, 0, Math.PI * 2);
+      g.fill();
+    });
     // patinhas
     for (const p of [0, 1] as PlayerIndex[]) {
       const m = this.mallets[p];
-      g.fillStyle = P_COLORS[p];
-      g.beginPath();
-      g.arc(m.x, m.y, this.mr, 0, Math.PI * 2);
-      g.fill();
+      this.shadowed(
+        () => {
+          g.fillStyle = P_COLORS[p];
+          g.beginPath();
+          g.arc(m.x, m.y, this.mr, 0, Math.PI * 2);
+          g.fill();
+        },
+        12,
+        5,
+      );
       g.save();
       g.translate(m.x, m.y);
       if (p === 1) g.rotate(Math.PI);

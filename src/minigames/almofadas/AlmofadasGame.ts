@@ -241,8 +241,19 @@ export class AlmofadasGame extends MiniGame {
 
   protected override drawTurn(p: PlayerIndex): void {
     const g = this.ctx2d;
-    g.fillStyle = "#cfefff";
-    g.fillRect(0, 0, this.w, this.H);
+    this.fillGradient(0, 0, this.w, this.H, "#a9def7", "#eaf8ff");
+    g.fillStyle = "rgba(255,255,255,.85)";
+    for (const [cx, cy, r] of [
+      [0.2, 0.28, 0.07],
+      [0.7, 0.22, 0.09],
+    ] as const) {
+      const x = ((cx * this.w + this.elapsed * 8) % (this.w * 1.2)) - this.w * 0.1;
+      g.beginPath();
+      g.arc(x, cy * this.H, r * this.w, 0, Math.PI * 2);
+      g.arc(x + r * this.w, cy * this.H + 6, r * this.w * 0.8, 0, Math.PI * 2);
+      g.arc(x - r * this.w, cy * this.H + 6, r * this.w * 0.7, 0, Math.PI * 2);
+      g.fill();
+    }
     g.fillStyle = "#7bc96f";
     g.beginPath();
     g.moveTo(0, this.H);
@@ -252,10 +263,12 @@ export class AlmofadasGame extends MiniGame {
     g.fill();
     for (const q of [0, 1] as PlayerIndex[]) {
       const c = this.cannon(q);
-      g.fillStyle = P_COLORS[q];
-      g.beginPath();
-      g.roundRect(c.x - 18, c.y - 12, 36, 24, 8);
-      g.fill();
+      this.shadowed(() => {
+        g.fillStyle = P_COLORS[q];
+        g.beginPath();
+        g.roundRect(c.x - 18, c.y - 12, 36, 24, 8);
+        g.fill();
+      });
       this.drawFace(q, c.x, c.y - 34, 40);
       // Vida.
       g.fillStyle = "rgba(13,52,70,.2)";

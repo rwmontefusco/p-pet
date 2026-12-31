@@ -8,10 +8,11 @@ import { isImplemented, runMinigame } from "../src/minigames/registry";
 /** Contexto 2D falso: aceita qualquer chamada. Basta para rodar a lógica do mini-game sem navegador. */
 function fakeCanvas(): HTMLCanvasElement {
   const c = document.createElement("canvas");
-  const noop = new Proxy(
+  // Qualquer método devolve o próprio contexto falso, assim gradientes (addColorStop) também passam.
+  const noop: object = new Proxy(
     {},
     {
-      get: (_, k) => (k === "measureText" ? () => ({ width: 10 }) : () => undefined),
+      get: (_, k) => (k === "measureText" ? () => ({ width: 10 }) : () => noop),
       set: () => true,
     },
   );
