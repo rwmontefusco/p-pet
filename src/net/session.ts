@@ -28,6 +28,9 @@ const SCENE_CALLS = new Set([
   "hop",
   "celebrate",
   "lament",
+  "itemFx",
+  "setShields",
+  "shieldPop",
 ]);
 const HUD_CALLS = new Set([
   "update",

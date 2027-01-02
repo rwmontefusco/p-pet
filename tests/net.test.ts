@@ -99,6 +99,11 @@ function fakeBoard(log: string[]): BoardScene {
     },
     celebrate: async () => {},
     lament: async () => {},
+    itemFx: async () => {
+      log.push("itemFx");
+    },
+    setShields() {},
+    shieldPop: async () => {},
     mapView() {},
     setBuildings: () => log.push("setBuildings"),
     claim: async () => {},
@@ -166,6 +171,8 @@ describe("partida em dois aparelhos (conexão em memória)", () => {
     expect(sentToGuest).toContain("mg");
     expect(guestLog).toContain("setPlayers");
     expect(guestLog.filter((x) => x === "hop").length).toBe(hostLog.filter((x) => x === "hop").length);
+    // As animações dos itens também se repetem no convidado.
+    expect(guestLog.filter((x) => x === "itemFx").length).toBe(hostLog.filter((x) => x === "itemFx").length);
     // Cada pergunta do jogador 2 foi respondida no aparelho dele.
     expect(answers.length).toBeGreaterThan(5);
     expect(guestSawWinner).toBe(true);

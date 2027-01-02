@@ -10,6 +10,7 @@ import {
   Fog,
   Group,
   HemisphereLight,
+  type Material,
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
@@ -19,13 +20,16 @@ import {
   RingGeometry,
   Scene,
   Shape,
+  SphereGeometry,
   Sprite,
   SpriteMaterial,
   SRGBColorSpace,
+  TorusGeometry,
   Vector3,
   WebGLRenderer,
 } from "three";
-import type { BoardData, BuildingState, CharacterId, PlayerIndex, SpaceType } from "../core/types";
+import type { BoardData, BuildingState, CharacterId, ItemId, PlayerIndex, SpaceType } from "../core/types";
+import { itemSvg } from "../ui/icons";
 import { loadCharacter } from "./assets";
 import { type BuildingView, buildBuilding, buildingLabel, NEUTRAL_ROOF } from "./buildings";
 
@@ -68,6 +72,9 @@ export class BoardScene {
   private boardGroup = new Group();
   private buildingViews = new Map<string, BuildingView>();
   private labels: Sprite[] = [];
+  /** Bolha do Escudo em volta de cada bicho (visível enquanto ele estiver protegido). */
+  private shields: (Mesh | null)[] = [null, null];
+  private itemTextures = new Map<ItemId, CanvasTexture>();
   private running = false;
   private last = 0;
   speed = 1;
@@ -428,6 +435,7 @@ export class BoardScene {
     for (const p of this.pieces) if (p) this.scene.remove(p);
     for (const r of this.rings) this.scene.remove(r);
     this.rings = [];
+    this.shields = [null, null];
     const models = await Promise.all(chars.map((c) => loadCharacter(c)));
     models.forEach((m, i) => {
       const holder = new Group();
@@ -615,6 +623,356 @@ export class BoardScene {
     sprite.renderOrder = 10;
     sprite.scale.set((h * w) / 84, h, 1);
     return sprite;
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // Animações dos itens: o item aparece sobre o bicho e depois o efeito acontece no tabuleiro.
+
+  /**
+   * Mostra o item `item` funcionando para o jogador `p`. `both` são as casas dos dois depois do
+   * efeito (muda no Troca-Troca) e `amount` são as moedas puxadas pelo Ímã.
+   */
+  async itemFx(p: PlayerIndex, item: ItemId, both: [number, number], amount: number): Promise<void> {
+    const piece = this.pieces[p];
+    if (!piece) return;
+    if (item === "troca_troca" || item === "ima") this.frameBoth();
+    await this.itemToken(p, item);
+    switch (item) {
+      case "dado_duplo":
+        await this.fxDoubleDice(p);
+        break;
+      case "troca_troca":
+        await this.fxSwap(both);
+        break;
+      case "ima":
+        await this.fxMagnet(p, amount);
+        break;
+      case "escudo":
+        await this.fxShield(p);
+        break;
+    }
+    this.focus(p);
+  }
+
+  /** Bolha do Escudo ligada ou desligada para cada jogador, sem animação. */
+  setShields(on: [boolean, boolean]): void {
+    for (const q of [0, 1] as PlayerIndex[]) {
+      const b = this.shieldBubble(q);
+      if (b) b.visible = on[q];
+    }
+  }
+
+  /** O Escudo salvou o jogador: a bolha incha, brilha e estoura em pedacinhos. */
+  async shieldPop(p: PlayerIndex): Promise<void> {
+    const piece = this.pieces[p];
+    const bubble = this.shieldBubble(p);
+    if (!piece || !bubble) return;
+    bubble.visible = true;
+    const mat = bubble.material as MeshStandardMaterial;
+    await this.tween(360 / this.speed, (t) => {
+      bubble.scale.setScalar(1 + t * 0.35);
+      mat.emissiveIntensity = 0.5 + t * 1.2;
+    });
+    bubble.visible = false;
+    bubble.scale.setScalar(1);
+    mat.emissiveIntensity = 0.5;
+    mat.opacity = 0.32;
+    await this.burst(piece.position.clone().setY(piece.position.y + 0.6), "#7ff0d6", 14, 1.6);
+  }
+
+  /** Câmera alta no meio dos dois bichos, para ver o efeito que vai de um ao outro. */
+  private frameBoth(): void {
+    const [a, b] = this.pieces;
+    if (!a || !b) return;
+    this.idleOrbit = false;
+    this.focused = null;
+    this.camTarget.copy(a.position).add(b.position).multiplyScalar(0.5);
+    const dist = a.position.distanceTo(b.position);
+    this.camDistTarget = Math.min(this.fitDistance(), Math.max(11, dist * 1.25 + 7));
+  }
+
+  /** Ficha do item que sobe do bicho girando e some num brilho. */
+  private async itemToken(p: PlayerIndex, item: ItemId): Promise<void> {
+    const piece = this.pieces[p]!;
+    const tex = this.itemTexture(item);
+    const sprite = new Sprite(new SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
+    sprite.renderOrder = 10;
+    const base = piece.position.clone();
+    this.scene.add(sprite);
+    const glow = new Mesh(
+      new RingGeometry(0.2, 0.34, 32),
+      new MeshBasicMaterial({ color: PLAYER_COLORS[p], transparent: true, depthWrite: false }),
+    );
+    glow.rotation.x = -Math.PI / 2;
+    glow.position.set(base.x, 0.08, base.z);
+    this.scene.add(glow);
+    await this.tween(650 / this.speed, (t) => {
+      sprite.position.set(base.x, base.y + 0.9 + t * 1.3, base.z);
+      const sc = 0.2 + Math.sin(Math.min(1, t * 1.4) * Math.PI * 0.5) * 1.1;
+      sprite.scale.set(sc, sc, 1);
+      sprite.material.rotation = Math.sin(t * Math.PI * 2) * 0.25;
+      glow.scale.setScalar(1 + t * 4);
+      (glow.material as MeshBasicMaterial).opacity = 1 - t;
+    });
+    this.scene.remove(glow);
+    this.dispose(glow);
+    await this.tween(260 / this.speed, (t) => {
+      const sc = 1.3 * (1 - t);
+      sprite.scale.set(sc, sc, 1);
+      sprite.material.opacity = 1 - t;
+    });
+    this.scene.remove(sprite);
+    sprite.material.dispose();
+  }
+
+  /** Dado Duplo: dois dados saltam sobre o bicho, giram e caem nele. */
+  private async fxDoubleDice(p: PlayerIndex): Promise<void> {
+    const piece = this.pieces[p]!;
+    const base = piece.position.clone();
+    const dice = [PLAYER_COLORS[p], "#ffd23f"].map((c) => {
+      const d = new Mesh(new BoxGeometry(0.5, 0.5, 0.5), flat(c));
+      d.castShadow = true;
+      this.scene.add(d);
+      return d;
+    });
+    await this.tween(900 / this.speed, (t) => {
+      dice.forEach((d, i) => {
+        const side = i === 0 ? -1 : 1;
+        const k = Math.sin(t * Math.PI);
+        d.position.set(base.x + side * 0.7 * k, base.y + 0.8 + k * 1.8, base.z);
+        d.rotation.set(t * 9 + i, t * 7, t * 5 + i);
+        d.scale.setScalar(0.3 + k * 0.9);
+      });
+    });
+    for (const d of dice) {
+      this.scene.remove(d);
+      this.dispose(d);
+    }
+    await Promise.all([this.celebrate(p), this.burst(base.clone().setY(base.y + 0.9), "#ffd23f", 10, 1.2)]);
+  }
+
+  /** Troca-Troca: os dois bichos sobem, cruzam no ar girando e caem na casa um do outro. */
+  private async fxSwap(both: [number, number]): Promise<void> {
+    const [a, b] = this.pieces;
+    if (!a || !b) return;
+    const from = [a.position.clone(), b.position.clone()];
+    const to = [this.spot(0, both[0], both), this.spot(1, both[1], both)];
+    const spin = [a.rotation.y, b.rotation.y];
+    const trail: Mesh[] = [];
+    const trailMat = new MeshBasicMaterial({ color: "#c9a8ff", transparent: true, opacity: 0.8 });
+    const trailGeo = new SphereGeometry(0.09, 8, 6);
+    let lastDrop = 0;
+    await this.tween(1300 / this.speed, (t) => {
+      [a, b].forEach((piece, i) => {
+        const h = Math.sin(t * Math.PI) * 2.6;
+        piece.position.lerpVectors(from[i]!, to[i]!, t);
+        piece.position.y = from[i]!.y + h;
+        piece.rotation.y = spin[i]! + t * Math.PI * 4;
+      });
+      if (t - lastDrop > 0.05) {
+        lastDrop = t;
+        for (const piece of [a, b]) {
+          const dot = new Mesh(trailGeo, trailMat.clone());
+          dot.position.copy(piece.position).setY(piece.position.y + 0.4);
+          this.scene.add(dot);
+          trail.push(dot);
+        }
+      }
+      for (const dot of trail) {
+        const m = dot.material as MeshBasicMaterial;
+        m.opacity = Math.max(0, m.opacity - 0.03);
+      }
+    });
+    for (const dot of trail) {
+      this.scene.remove(dot);
+      (dot.material as Material).dispose();
+    }
+    trailGeo.dispose();
+    trailMat.dispose();
+    a.rotation.y = spin[0]!;
+    b.rotation.y = spin[1]!;
+    this.place(0, both[0], both);
+    await Promise.all([
+      this.burst(to[0]!.clone().setY(0.5), "#a46bff", 8, 1),
+      this.burst(to[1]!.clone().setY(0.5), "#a46bff", 8, 1),
+    ]);
+  }
+
+  /** Ímã: um ímã aparece sobre quem usou e puxa moedas, uma a uma, do bicho do rival. */
+  private async fxMagnet(p: PlayerIndex, amount: number): Promise<void> {
+    const me = this.pieces[p]!;
+    const rival = this.pieces[p === 0 ? 1 : 0]!;
+    const magnet = new Group();
+    const arc = new Mesh(new TorusGeometry(0.42, 0.14, 10, 20, Math.PI), flat("#ff5a5a"));
+    magnet.add(arc);
+    for (const side of [-1, 1]) {
+      const tip = new Mesh(new BoxGeometry(0.28, 0.28, 0.28), flat("#e4ecf0"));
+      tip.position.set(side * 0.42, -0.1, 0);
+      magnet.add(tip);
+    }
+    magnet.position.copy(me.position).setY(me.position.y + 2);
+    magnet.lookAt(rival.position.x, magnet.position.y, rival.position.z);
+    // O arco é desenhado com as pontas para baixo; deitado, as pontas apontam para o rival.
+    magnet.rotateX(-Math.PI / 2);
+    magnet.scale.setScalar(0.01);
+    this.scene.add(magnet);
+    await this.tween(300 / this.speed, (t) => magnet.scale.setScalar(0.01 + t * 1.2));
+    const n = Math.min(8, Math.max(0, amount));
+    const coinGeo = new CylinderGeometry(0.18, 0.18, 0.06, 18);
+    const coinMat = new MeshStandardMaterial({
+      color: "#ffd23f",
+      emissive: "#a86a00",
+      emissiveIntensity: 0.35,
+      metalness: 0.3,
+      roughness: 0.4,
+    });
+    const coins = Array.from({ length: n }, () => {
+      const c = new Mesh(coinGeo, coinMat);
+      c.castShadow = true;
+      c.visible = false;
+      this.scene.add(c);
+      return c;
+    });
+    const start = rival.position.clone().setY(rival.position.y + 0.8);
+    const end = magnet.position.clone();
+    const shake = rival.rotation.z;
+    await this.tween(Math.max(700, 280 + n * 150) / this.speed, (t) => {
+      magnet.position.y = me.position.y + 2 + Math.sin(t * Math.PI * 6) * 0.06;
+      rival.rotation.z = shake + Math.sin(t * Math.PI * 10) * 0.12 * Math.sin(t * Math.PI);
+      coins.forEach((c, i) => {
+        const delay = n > 1 ? (i / (n - 1)) * 0.45 : 0;
+        const u = Math.min(1, Math.max(0, (t - delay) / 0.55));
+        c.visible = u > 0 && u < 1;
+        c.position.lerpVectors(start, end, u);
+        c.position.y += Math.sin(u * Math.PI) * 1.2;
+        c.rotation.set(Math.PI / 2, u * 12, 0);
+      });
+    });
+    rival.rotation.z = shake;
+    for (const c of coins) this.scene.remove(c);
+    coinGeo.dispose();
+    coinMat.dispose();
+    await Promise.all([
+      this.tween(260 / this.speed, (t) => magnet.scale.setScalar(1.21 * (1 - t))),
+      n > 0 ? this.burst(end.clone(), "#ffd23f", 10, 1.1) : Promise.resolve(),
+      this.lament(p === 0 ? 1 : 0),
+    ]);
+    this.scene.remove(magnet);
+    this.dispose(magnet);
+  }
+
+  /** Escudo: uma onda sai do chão e a bolha se forma em volta do bicho, e fica lá. */
+  private async fxShield(p: PlayerIndex): Promise<void> {
+    const piece = this.pieces[p]!;
+    const bubble = this.shieldBubble(p)!;
+    const wave = new Mesh(
+      new RingGeometry(0.4, 0.55, 40),
+      new MeshBasicMaterial({ color: "#26c99a", transparent: true, depthWrite: false }),
+    );
+    wave.rotation.x = -Math.PI / 2;
+    wave.position.set(piece.position.x, 0.1, piece.position.z);
+    this.scene.add(wave);
+    bubble.visible = true;
+    await this.tween(800 / this.speed, (t) => {
+      wave.scale.setScalar(1 + t * 3);
+      (wave.material as MeshBasicMaterial).opacity = 1 - t;
+      const k = t < 0.7 ? t / 0.7 : 1 + Math.sin(((t - 0.7) / 0.3) * Math.PI) * 0.12;
+      bubble.scale.setScalar(Math.max(0.01, k));
+    });
+    bubble.scale.setScalar(1);
+    this.scene.remove(wave);
+    this.dispose(wave);
+  }
+
+  /** Bolha presa ao bicho (dentro do grupo dele, então anda junto). Criada na primeira vez. */
+  private shieldBubble(p: PlayerIndex): Mesh | null {
+    const piece = this.pieces[p];
+    if (!piece) return null;
+    let b = this.shields[p];
+    if (!b || b.parent !== piece) {
+      b = new Mesh(
+        new SphereGeometry(1, 28, 18),
+        new MeshStandardMaterial({
+          color: "#7ff0d6",
+          emissive: "#26c99a",
+          emissiveIntensity: 0.5,
+          transparent: true,
+          opacity: 0.32,
+          roughness: 0.2,
+          depthWrite: false,
+        }),
+      );
+      // O bicho está em escala 0,75: raio 1 aqui fica uns 0,75 no tabuleiro.
+      b.position.y = 0.75;
+      b.visible = false;
+      piece.add(b);
+      this.shields[p] = b;
+    }
+    return b;
+  }
+
+  /** Estrelinhas que espirram de um ponto e somem. */
+  private burst(at: Vector3, color: string, count: number, spread: number): Promise<void> {
+    const geo = new SphereGeometry(0.07, 6, 4);
+    const mat = new MeshBasicMaterial({ color, transparent: true });
+    const parts = Array.from({ length: count }, (_, i) => {
+      const m = new Mesh(geo, mat);
+      const a = (i / count) * Math.PI * 2;
+      const up = 0.6 + ((i * 37) % 10) / 10;
+      m.userData.dir = new Vector3(Math.cos(a), up, Math.sin(a)).multiplyScalar(spread);
+      this.scene.add(m);
+      return m;
+    });
+    return this.tween(520 / this.speed, (t) => {
+      for (const m of parts) {
+        const d = m.userData.dir as Vector3;
+        m.position.set(at.x + d.x * t, at.y + d.y * t - t * t * 0.8, at.z + d.z * t);
+      }
+      mat.opacity = 1 - t;
+    }).then(() => {
+      for (const m of parts) this.scene.remove(m);
+      geo.dispose();
+      mat.dispose();
+    });
+  }
+
+  private itemTexture(item: ItemId): CanvasTexture {
+    const cached = this.itemTextures.get(item);
+    if (cached) return cached;
+    const c = document.createElement("canvas");
+    c.width = c.height = 256;
+    const tex = new CanvasTexture(c);
+    tex.colorSpace = SRGBColorSpace;
+    const g = c.getContext("2d");
+    if (g) {
+      // Disco branco com borda; o desenho do item entra quando a imagem carrega.
+      g.fillStyle = "#ffffff";
+      g.beginPath();
+      g.arc(128, 128, 120, 0, Math.PI * 2);
+      g.fill();
+      g.lineWidth = 10;
+      g.strokeStyle = "#0d3446";
+      g.stroke();
+      const img = new Image();
+      img.onload = () => {
+        g.drawImage(img, 40, 40, 176, 176);
+        tex.needsUpdate = true;
+      };
+      const svg = itemSvg(item).replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" ');
+      img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+    }
+    this.itemTextures.set(item, tex);
+    return tex;
+  }
+
+  private dispose(o: Object3D): void {
+    o.traverse((x) => {
+      const m = x as Mesh;
+      if (m.geometry) m.geometry.dispose();
+      const mat = m.material as Material | Material[] | undefined;
+      if (Array.isArray(mat)) for (const mm of mat) mm.dispose();
+      else mat?.dispose();
+    });
   }
 
   overview(): void {

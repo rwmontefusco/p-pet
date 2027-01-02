@@ -71,6 +71,12 @@ export interface FlowScene {
   hop(p: PlayerIndex, spaceId: number, both: [number, number]): Promise<void>;
   celebrate(p: PlayerIndex): Promise<void>;
   lament(p: PlayerIndex): Promise<void>;
+  /** O item funcionando no tabuleiro. `both` = casas depois do efeito; `amount` = moedas puxadas. */
+  itemFx(p: PlayerIndex, item: ItemId, both: [number, number], amount: number): Promise<void>;
+  /** Bolha do Escudo de cada jogador, ligada ou não. */
+  setShields(on: [boolean, boolean]): void;
+  /** O Escudo salvou o jogador e estoura. */
+  shieldPop(p: PlayerIndex): Promise<void>;
   start(): void;
   stop(): void;
 }
@@ -124,6 +130,11 @@ export class MatchFlow {
 
   private get m() {
     return this.d.ctx.match;
+  }
+
+  /** Bolha do Escudo conforme o estado da partida. */
+  private syncShields(): void {
+    this.d.scene.setShields([this.m.players[0].shield, this.m.players[1].shield]);
   }
 
   private both(): [number, number] {
@@ -355,13 +366,15 @@ export class MatchFlow {
     const note = hitsRival
       ? t("item.used_on_you", { name: userName, item: t(itemById(item).nameKey) })
       : null;
+    // O item aparece sobre o bicho e o efeito acontece no tabuleiro, junto com o cartão que explica.
+    await Promise.all([scene.itemFx(p, item, this.both(), use.stolen), hud.itemUsed(p, item, note)]);
     if (use.swapped) {
       scene.place(p, this.m.players[p].spaceId, this.both());
       scene.place(other(p), this.m.players[other(p)].spaceId, this.both());
       scene.focus(p);
     }
     hud.update(this.m);
-    await hud.itemUsed(p, item, note);
+    this.syncShields();
     return use.diceCount;
   }
 
@@ -392,7 +405,10 @@ export class MatchFlow {
       case "start":
         return hud.good(p, t(`space.${o.type}`, { n: o.coins }));
       case "red":
-        if (o.shielded) return hud.good(p, t("item.shield_saved"), 1500);
+        if (o.shielded) {
+          await Promise.all([scene.shieldPop(p), hud.good(p, t("item.shield_saved"), 1500)]);
+          return;
+        }
         await Promise.all([hud.fail(p, t("space.red", { n: o.coins })), scene.lament(p)]);
         return;
       case "item":
@@ -463,7 +479,7 @@ export class MatchFlow {
         hud.good(w, t("minigame.reward.win", { coins: reward.winnerCoins, item }), 1700),
         scene.celebrate(w),
         reward.shielded
-          ? hud.good(l, t("item.shield_saved"), 1700)
+          ? Promise.all([scene.shieldPop(l), hud.good(l, t("item.shield_saved"), 1700)])
           : Promise.all([
               hud.fail(l, t("minigame.reward.lose", { coins: reward.loserCoins }), 1700),
               scene.lament(l),
