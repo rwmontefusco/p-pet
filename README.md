@@ -24,9 +24,13 @@ O código passa pelo ntfy.sh (serviço público de mensagens, sem cadastro) só 
 Precisa de HTTPS (câmera e WebRTC), então teste pelo GitHub Pages, não pela página do Claude.
 
 ## Mapas
-- **Vila das Casinhas** (regra `casinhas`): 4 Casinhas (1★, depósito mínimo 6), 2 Casas na Árvore
-  (2★, mínimo 12) e o Farol no meio da lagoa (3★, mínimo 18, só pela passarela). Passou pela casa da
-  frente, pode depositar e virar dono. O rival toma depositando mais do que o dono depositou (as moedas
+- **Vila dos Pets** (id `vila`, regra `casinhas`): vila em platôs (prado, platôs oeste, leste e do
+  meio, e o Alto), com um riacho que sai de um bebedouro gigante, ponte e escadas. 4 Casinhas de bicho
+  (Casinha do Cão, Coelheira, Toca do Gato e Casa da Tartaruga: 1★, depósito mínimo 6), 2 Torres de
+  Arranhar (2★, mínimo 12) e a Tigela Dourada no platô do meio (3★, mínimo 18, só pela Escadaria que
+  desce do Alto). O cenário (platôs, riacho e enfeites) fica em `BoardData.scenery` e a altura de cada
+  casa em `SpaceData.h`; a cena desenha escada onde a altura muda e ponte onde o caminho cruza o riacho.
+  Passou pela casa da frente, pode depositar e virar dono. O rival toma depositando mais do que o dono depositou (as moedas
   do dono não voltam). O dono pode reforçar. Não tem a estrela que muda de lugar.
 - **Ilha** (regra `classic`): a estrela que muda de lugar, por 20 moedas.
 

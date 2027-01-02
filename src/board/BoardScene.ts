@@ -2,7 +2,6 @@ import {
   BoxGeometry,
   CanvasTexture,
   Color,
-  ConeGeometry,
   CylinderGeometry,
   DirectionalLight,
   DodecahedronGeometry,
@@ -28,6 +27,7 @@ import {
 import type { BoardData, BuildingState, CharacterId, PlayerIndex, SpaceType } from "../core/types";
 import { loadCharacter } from "./assets";
 import { type BuildingView, buildBuilding, buildingLabel, NEUTRAL_ROOF } from "./buildings";
+import { buildIlhaScenery, buildVilaScenery, Terrain } from "./scenery";
 
 export const PLAYER_COLORS = ["#2f7cf6", "#f04848"] as const;
 
@@ -66,6 +66,8 @@ export class BoardScene {
   private idleOrbit = true;
   private focused: PlayerIndex | null = null;
   private boardGroup = new Group();
+  private sceneryGroup = new Group();
+  private terrain = new Terrain(undefined);
   private buildingViews = new Map<string, BuildingView>();
   private labels: Sprite[] = [];
   private running = false;
@@ -102,36 +104,9 @@ export class BoardScene {
     c.bottom = -14;
     s.add(sun);
 
-    const sea = new Mesh(new CylinderGeometry(60, 60, 0.4, 48), flat("#1fb5c9"));
-    sea.position.y = -0.45;
-    sea.receiveShadow = true;
-    s.add(sea);
-
-    const island = new Mesh(new CylinderGeometry(1, 1.12, 0.6, 40), flat("#f6d58e"));
-    island.scale.set(9, 1, 12);
-    island.position.y = -0.3;
-    island.receiveShadow = true;
-    s.add(island);
-
-    const grass = new Mesh(new CylinderGeometry(1, 1, 0.08, 40), flat("#8fd16a"));
-    grass.scale.set(7.4, 1, 10.3);
-    grass.position.y = 0.02;
-    grass.receiveShadow = true;
-    s.add(grass);
-
-    const lagoon = new Mesh(new CylinderGeometry(1, 1, 0.1, 36), flat("#36c9d8"));
-    lagoon.scale.set(4.6, 1, 7.2);
-    lagoon.position.y = 0.04;
-    lagoon.receiveShadow = true;
-    s.add(lagoon);
-    const lagoonSand = new Mesh(new CylinderGeometry(1, 1, 0.07, 36), flat("#f6d58e"));
-    lagoonSand.scale.set(5.1, 1, 7.7);
-    lagoonSand.position.y = 0.03;
-    s.add(lagoonSand);
-
+    this.scene.add(this.sceneryGroup);
     this.scene.add(this.boardGroup);
     this.rebuildBoard();
-    this.decorate();
 
     const starShape = new Shape();
     for (let i = 0; i < 10; i++) {
@@ -164,9 +139,14 @@ export class BoardScene {
     this.scene.add(this.star);
   }
 
-  private buildSpace(type: SpaceType, [x, z]: [number, number]): Group {
+  /** Altura do chão de uma casa (platôs). */
+  private spaceH(id: number): number {
+    return this.board.spaces[id]?.h ?? 0;
+  }
+
+  private buildSpace(type: SpaceType, [x, z]: [number, number], h: number): Group {
     const g = new Group();
-    g.position.set(x, 0.1, z);
+    g.position.set(x, 0.1 + h, z);
     const base = new Mesh(new CylinderGeometry(0.58, 0.62, 0.2, 16), flat("#fffaf0"));
     base.receiveShadow = true;
     base.castShadow = true;
@@ -211,7 +191,7 @@ export class BoardScene {
     return tex;
   }
 
-  /** Troca o mapa: casas, caminhos e construções. O cenário (mar, ilha, palmeiras) fica. */
+  /** Troca o mapa: casas, caminhos, construções e o cenário do tema (ilha ou vila). */
   setBoard(board: BoardData): void {
     this.board = board;
     this.clearLabels();
@@ -221,9 +201,16 @@ export class BoardScene {
 
   private rebuildBoard(): void {
     for (const c of [...this.boardGroup.children]) this.boardGroup.remove(c);
+    for (const c of [...this.sceneryGroup.children]) this.sceneryGroup.remove(c);
     this.buildingViews.clear();
+    const sc = this.board.scenery;
+    const built = sc?.theme === "vila" ? buildVilaScenery(sc) : buildIlhaScenery();
+    this.sceneryGroup.add(built.group);
+    this.scene.background = new Color(built.look.sky);
+    this.scene.fog = new Fog(built.look.sky, built.look.fogNear, built.look.fogFar);
+    this.terrain = new Terrain(sc);
     this.buildPaths();
-    for (const sp of this.board.spaces) this.boardGroup.add(this.buildSpace(sp.type, sp.pos));
+    for (const sp of this.board.spaces) this.boardGroup.add(this.buildSpace(sp.type, sp.pos, sp.h ?? 0));
     const rock = flat("#9aa3ad");
     if (this.board.rules === "classic") {
       for (const [x, z, sz] of [
@@ -238,7 +225,7 @@ export class BoardScene {
       }
     }
     for (const b of this.board.buildings) {
-      const view = buildBuilding(b);
+      const view = buildBuilding(b, this.spaceH(b.lotSpaceId));
       this.buildingViews.set(b.id, view);
       this.boardGroup.add(view.group);
     }
@@ -287,76 +274,119 @@ export class BoardScene {
   private buildPaths(): void {
     const sand = flat("#fff1c9");
     const plank = flat("#b9824a");
+    const rail = flat("#8a5a34");
+    const stone = flat("#e3d3b0");
+    const stoneEdge = flat("#c4ad84");
     const bridgeIds = new Set(this.board.spaces.filter((s) => s.path === "bridge").map((s) => s.id));
     for (const s of this.board.spaces) {
       for (const n of s.next) {
         const to = this.board.spaces[n]!;
-        const onBridge = bridgeIds.has(s.id) || bridgeIds.has(n);
         const [ax, az] = s.pos;
         const [bx, bz] = to.pos;
+        const ha = s.h ?? 0;
+        const hb = to.h ?? 0;
         const dist = Math.hypot(bx - ax, bz - az);
+        const yaw = -Math.atan2(bz - az, bx - ax) + Math.PI / 2;
+        const at = (t: number) => [ax + (bx - ax) * t, az + (bz - az) * t] as const;
+        if (Math.abs(ha - hb) > 0.3) {
+          this.buildStairs(s.id, n, dist, yaw, stone, stoneEdge, sand);
+          continue;
+        }
+        const onBridge = bridgeIds.has(s.id) || bridgeIds.has(n);
         const steps = Math.max(1, Math.floor(dist / 0.45));
         for (let i = 1; i < steps; i++) {
           const t = i / steps;
-          const m = onBridge
-            ? new Mesh(new BoxGeometry(0.75, 0.08, 0.18), plank)
+          const [x, z] = at(t);
+          const overWater = !onBridge && this.terrain.overWater(x, z);
+          const plankStep = onBridge || overWater;
+          const m = plankStep
+            ? new Mesh(new BoxGeometry(0.85, 0.08, 0.2), plank)
             : new Mesh(new CylinderGeometry(0.11, 0.11, 0.05, 8), sand);
-          m.position.set(ax + (bx - ax) * t, onBridge ? 0.22 : 0.08, az + (bz - az) * t);
-          m.rotation.y = -Math.atan2(bz - az, bx - ax) + Math.PI / 2;
+          m.position.set(x, (plankStep ? 0.22 : 0.08) + ha, z);
+          m.rotation.y = yaw;
           m.receiveShadow = true;
-          m.castShadow = onBridge;
+          m.castShadow = plankStep;
           this.boardGroup.add(m);
+          if (overWater) {
+            // Ponte do riacho: corrimão dos dois lados.
+            for (const side of [-1, 1]) {
+              const post = new Mesh(new BoxGeometry(0.07, 0.42, 0.07), rail);
+              const ox = Math.cos(yaw) * 0.45 * side;
+              const oz = -Math.sin(yaw) * 0.45 * side;
+              post.position.set(x + ox, 0.4 + ha, z + oz);
+              post.castShadow = true;
+              this.boardGroup.add(post);
+            }
+          }
         }
       }
     }
   }
 
-  private decorate(): void {
-    const trunk = flat("#a8743f");
-    const leaf = flat("#3fae5a");
-    const coco = flat("#6b4a2b");
-    const palms: [number, number, number][] = [
-      [-8.1, 3, 0.2],
-      [8.2, -2.5, 1.1],
-      [7.4, 6.8, 2.3],
-      [-7.2, -7.6, 0.7],
-      [-3.4, 10.9, 1.8],
-      [4.1, -10.6, 2.8],
-      [8.1, 2.4, 0.4],
-      [-8.3, -2.2, 2.1],
-    ];
-    for (const [x, z, r] of palms) {
-      const p = new Group();
-      p.position.set(x, 0, z);
-      p.rotation.y = r;
-      const t = new Mesh(new CylinderGeometry(0.1, 0.16, 2.2, 6), trunk);
-      t.position.y = 1.1;
-      t.rotation.z = 0.18;
-      t.castShadow = true;
-      p.add(t);
-      for (let i = 0; i < 5; i++) {
-        const l = new Mesh(new ConeGeometry(0.28, 1.5, 4), leaf);
-        l.position.set(0.2, 2.2, 0);
-        l.rotation.set(0, (i / 5) * Math.PI * 2, 1.25);
-        l.castShadow = true;
-        p.add(l);
-      }
-      for (let i = 0; i < 3; i++) {
-        const c2 = new Mesh(new DodecahedronGeometry(0.12), coco);
-        c2.position.set(0.2 + Math.cos(i * 2) * 0.15, 2.05, Math.sin(i * 2) * 0.15);
-        p.add(c2);
-      }
-      this.scene.add(p);
+  /**
+   * Escada entre duas casas de alturas diferentes: anda plano em cima até a beira do platô,
+   * desce em degraus e segue plano embaixo. Cada degrau vai até o chão, para não ficar flutuando.
+   */
+  private buildStairs(
+    fromId: number,
+    toId: number,
+    dist: number,
+    yaw: number,
+    stone: MeshStandardMaterial,
+    edge: MeshStandardMaterial,
+    sand: MeshStandardMaterial,
+  ): void {
+    const a = this.board.spaces[fromId]!;
+    const b = this.board.spaces[toId]!;
+    const ha = a.h ?? 0;
+    const hb = b.h ?? 0;
+    const hi = Math.max(ha, hb);
+    const lo = Math.min(ha, hb);
+    // t medido a partir da casa de cima.
+    const [ux, uz] = ha >= hb ? a.pos : b.pos;
+    const [dx, dz] = ha >= hb ? b.pos : a.pos;
+    const pt = (t: number) => [ux + (dx - ux) * t, uz + (dz - uz) * t] as const;
+    let tEdge = 0.15;
+    for (let i = 0; i <= 40; i++) {
+      const t = i / 40;
+      const [x, z] = pt(t);
+      if (this.terrain.height(x, z) >= hi - 0.01) tEdge = t;
+      else if (t > 0.1) break;
     }
-    const rock = flat("#9aa3ad");
-    for (const [x, z, s] of [
-      [9.5, 8, 0.8],
-      [-9.6, -6, 0.7],
+    const run = Math.min(0.85 - tEdge, ((hi - lo) * 1.7) / dist);
+    const tBottom = Math.min(0.9, tEdge + Math.max(run, 0.12));
+    const yAt = (t: number) =>
+      t <= tEdge ? hi : t >= tBottom ? lo : hi - ((t - tEdge) / (tBottom - tEdge)) * (hi - lo);
+    const steps = Math.max(2, Math.ceil((hi - lo) / 0.15));
+    for (let i = 0; i < steps; i++) {
+      const t0 = tEdge + ((tBottom - tEdge) * i) / steps;
+      const t1 = tEdge + ((tBottom - tEdge) * (i + 1)) / steps;
+      const tm = (t0 + t1) / 2;
+      const [x, z] = pt(tm);
+      const top = yAt(t0) - (hi - lo) / steps / 2;
+      const floor = Math.min(this.terrain.height(x, z), top - 0.1);
+      const depth = Math.max(0.12, (t1 - t0) * dist + 0.04);
+      const m = new Mesh(new BoxGeometry(0.95, top - floor + 0.06, depth), i % 2 ? stone : edge);
+      m.position.set(x, (top + floor) / 2 + 0.03, z);
+      m.rotation.y = yaw;
+      m.castShadow = true;
+      m.receiveShadow = true;
+      this.boardGroup.add(m);
+    }
+    // Trechos planos antes e depois da escada.
+    for (const [t0, t1, y] of [
+      [0, tEdge, hi],
+      [tBottom, 1, lo],
     ] as const) {
-      const r = new Mesh(new DodecahedronGeometry(s), rock);
-      r.position.set(x, s * 0.4, z);
-      r.castShadow = true;
-      this.scene.add(r);
+      const len = (t1 - t0) * dist;
+      const n = Math.floor(len / 0.45);
+      for (let i = 1; i < n; i++) {
+        const [x, z] = pt(t0 + ((t1 - t0) * i) / n);
+        const d = new Mesh(new CylinderGeometry(0.11, 0.11, 0.05, 8), sand);
+        d.position.set(x, y + 0.08, z);
+        d.receiveShadow = true;
+        this.boardGroup.add(d);
+      }
     }
   }
 
@@ -387,7 +417,7 @@ export class BoardScene {
     const [x, z] = this.board.spaces[spaceId]!.pos;
     const shared = both !== null && both[0] === both[1];
     const off = shared ? (p === 0 ? -0.28 : 0.28) : 0;
-    return new Vector3(x + off, 0.27, z + (shared ? off * 0.3 : 0));
+    return new Vector3(x + off, 0.27 + this.spaceH(spaceId), z + (shared ? off * 0.3 : 0));
   }
 
   place(p: PlayerIndex, spaceId: number, both: [number, number]): void {
@@ -451,7 +481,7 @@ export class BoardScene {
       return;
     }
     const [x, z] = this.board.spaces[spaceId]!.pos;
-    this.star.position.set(x, 0, z);
+    this.star.position.set(x, this.spaceH(spaceId), z);
     this.star.visible = true;
   }
 
@@ -493,7 +523,7 @@ export class BoardScene {
       let id = l.spaceId;
       for (let i = 0; i < 2; i++) id = this.board.spaces[id]!.next[0]!;
       const [x, z] = this.board.spaces[id]!.pos;
-      return new Vector3(x, 0, z);
+      return new Vector3(x, this.spaceH(id), z);
     });
     const h = this.camDistTarget * 0.026;
     const sprites = labels.map((l) => this.labelSprite(l.text, p, h));
@@ -511,7 +541,7 @@ export class BoardScene {
     sprites.forEach((sprite, i) => {
       const lim = Math.max(0, halfView - sprite.scale.x / 2);
       const x = Math.max(-lim, Math.min(lim, anchors[i]!.x));
-      sprite.position.set(x, 1.2 + h / 2, anchors[i]!.z);
+      sprite.position.set(x, anchors[i]!.y + 1.2 + h / 2, anchors[i]!.z);
       this.labels.push(sprite);
       this.scene.add(sprite);
     });

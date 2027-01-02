@@ -20,12 +20,17 @@ export interface SpaceData {
   branchLabelKey?: string;
   /** Visual do caminho que sai desta casa (só cenário, não muda regra). */
   path?: "sand" | "bridge";
+  /** Altura do chão desta casa, para mapas com platôs (só cenário). Sem valor = 0. */
+  h?: number;
 }
 
 /** Regra da partida. classic: a estrela que muda de lugar. casinhas: construções que guardam estrelas. */
 export type RuleSetId = "classic" | "casinhas";
 
-export type BuildingKind = "casinha" | "casa_arvore" | "farol";
+export type BuildingKind = "casinha" | "torre_arranhar" | "tigela";
+
+/** Bicho dono do estilo de uma casinha: muda só o desenho. */
+export type CasinhaStyle = "cao" | "gato" | "coelho" | "tartaruga";
 
 export interface BuildingDef {
   id: string;
@@ -37,8 +42,57 @@ export interface BuildingDef {
   minPrice: number;
   /** Casa do caminho que dá a oferta ao passar ou parar nela. */
   lotSpaceId: number;
-  /** Onde a construção fica no tabuleiro (x, z). */
+  /** Onde a construção fica no tabuleiro (x, z). A altura é a da casa da frente. */
   pos: [number, number];
+  /** Desenho da casinha (só cenário). */
+  style?: CasinhaStyle;
+  /** Giro da construção em radianos, para a porta olhar para o caminho (só cenário). */
+  rot?: number;
+}
+
+/** Enfeites do cenário da vila. Não mudam regra nenhuma. */
+export type PropKind =
+  | "arvore"
+  | "arbusto"
+  | "osso"
+  | "osso_gigante"
+  | "racao"
+  | "agua"
+  | "bebedouro"
+  | "novelo"
+  | "bolinha"
+  | "arranhador"
+  | "hidrante"
+  | "caminha"
+  | "peixe"
+  | "cenoura"
+  | "alface"
+  | "pegadas"
+  | "cerca"
+  | "parquinho"
+  | "placa";
+
+export interface PropDef {
+  kind: PropKind;
+  pos: [number, number];
+  /** Altura do chão onde o enfeite fica. Sem valor = 0. */
+  h?: number;
+  rot?: number;
+  scale?: number;
+  /** Cor, quando o enfeite aceita uma (novelo, bolinha, caminha). */
+  color?: string;
+  /** Comprimento, para cercas e fileiras de horta. */
+  len?: number;
+}
+
+/** Cenário de um mapa: terreno, rio e enfeites. Só a cena 3D lê. */
+export interface BoardScenery {
+  theme: "ilha" | "vila";
+  /** Platôs: contorno (x, z) em volta, fechado, e a altura do topo. */
+  plateaus: { outline: [number, number][]; h: number }[];
+  /** Rio: linha do meio (x, z) e largura. */
+  river?: { points: [number, number][]; width: number };
+  props: PropDef[];
 }
 
 export interface BoardData {
@@ -52,6 +106,8 @@ export interface BoardData {
   starCandidates: number[];
   /** Só na regra casinhas. */
   buildings: BuildingDef[];
+  /** Terreno e enfeites. Sem valor = a ilha de sempre, com mar e lagoa. */
+  scenery?: BoardScenery;
 }
 
 export interface BuildingState {

@@ -119,6 +119,13 @@ Cada mapa diz a sua regra em `BoardData.rules`. `classic`: estrela que muda de l
 `core/rules/buildings.ts` (`bidOffer`, `deposit`, `totalStars`). O placar e o vencedor usam sempre
 `totalStars`, então as duas regras convivem sem `if` espalhado.
 
+### Cenário do mapa
+`BoardData.scenery` (opcional) descreve o terreno só para a cena: tema (`ilha` ou `vila`), platôs
+(contorno e altura), riacho e enfeites (`PropDef`). `SpaceData.h` é a altura do chão de cada casa.
+As regras não leem nada disso. `src/board/scenery.ts` monta o cenário e o `Terrain`, que a cena usa
+para pôr escadas onde a altura muda entre duas casas e ponte onde o caminho cruza o riacho.
+Sem `scenery`, a cena monta a ilha de sempre (mar, lagoa e palmeiras).
+
 ### Layouts de mini-game
 - **split:** cada jogador na sua metade (Pega o Petisco).
 - **shared:** um campo só na tela inteira, jogador 1 embaixo, e o placar de cada um na sua metade (Hóquei, Pênalti, Cabo de Guerra).

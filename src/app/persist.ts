@@ -1,3 +1,4 @@
+import { BOARDS } from "../content/boards";
 import type { MatchState } from "../core/types";
 
 /**
@@ -28,7 +29,22 @@ function valid(x: unknown): x is MatchState {
     !m.finished &&
     typeof m.buildings === "object" &&
     m.buildings !== null &&
-    (m.boardId === "ilha" || m.boardId === "vila")
+    fitsBoard(m)
+  );
+}
+
+/** A partida salva tem de caber no mapa de agora: casas e construções que ainda existem. */
+function fitsBoard(m: MatchState): boolean {
+  const board = BOARDS.find((b) => b.id === m.boardId);
+  if (!board) return false;
+  const ids = new Set(board.buildings.map((b) => b.id));
+  const saved = Object.keys(m.buildings);
+  return (
+    m.players.every(
+      (p) => Number.isInteger(p.spaceId) && p.spaceId >= 0 && p.spaceId < board.spaces.length,
+    ) &&
+    saved.length === ids.size &&
+    saved.every((id) => ids.has(id))
   );
 }
 
