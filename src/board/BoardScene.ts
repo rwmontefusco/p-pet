@@ -35,6 +35,9 @@ import { type BuildingView, buildBuilding, buildingLabel, NEUTRAL_ROOF } from ".
 
 export const PLAYER_COLORS = ["#2f7cf6", "#f04848"] as const;
 
+/** Distância da câmera que segue o bicho da vez. Era 11; o Rafael pediu um pouco mais longe. */
+const FOCUS_DIST = 12.6;
+
 const SPACE_COLORS: Record<SpaceType, string> = {
   start: "#ffffff",
   blue: "#3d8bff",
@@ -533,7 +536,7 @@ export class BoardScene {
     const piece = this.pieces[p];
     if (piece) this.camTarget.copy(piece.position);
     this.camYawTarget = (this.viewer ?? p) === 0 ? 0 : Math.PI;
-    this.camDistTarget = 11;
+    this.camDistTarget = FOCUS_DIST;
   }
 
   /** Distância de câmera para o tabuleiro inteiro caber na tela, em retrato ou paisagem. */
@@ -688,7 +691,7 @@ export class BoardScene {
     this.focused = null;
     this.camTarget.copy(a.position).add(b.position).multiplyScalar(0.5);
     const dist = a.position.distanceTo(b.position);
-    this.camDistTarget = Math.min(this.fitDistance(), Math.max(11, dist * 1.25 + 7));
+    this.camDistTarget = Math.min(this.fitDistance(), Math.max(FOCUS_DIST, dist * 1.25 + 7));
   }
 
   /** Ficha do item que sobe do bicho girando e some num brilho. */
