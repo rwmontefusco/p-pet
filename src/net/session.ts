@@ -10,7 +10,7 @@ import type { BoardData, CharacterId, MatchState, PlayerIndex } from "../core/ty
 import { t } from "../i18n/t";
 import type { MiniGameContext } from "../minigames/_base/MiniGame";
 import { el, esc } from "../ui/dom";
-import type { AskOption, Hud } from "../ui/hud";
+import { type AskOption, type Hud, validAnswer } from "../ui/hud";
 import { bonusScreen, mapScreen, pickOneScreen, resultsScreen, waitScreen } from "../ui/screens";
 import type { Link } from "./link";
 import { GUEST_PLAYER, HOST_PLAYER, type NetMsg, PROTOCOL_VERSION } from "./protocol";
@@ -136,7 +136,9 @@ function mirrorHud(local: Hud, link: Link, names: [string, string]): FlowHud {
           const ans = await link.next(
             (m): m is Extract<NetMsg, { t: "answer" }> => m.t === "answer" && m.id === id,
           );
-          return options.some((o) => o.id === ans.v) ? ans.v : options[0]!.id;
+          if (validAnswer(options, ans.v)) return ans.v;
+          const first = options[0]!;
+          return first.range ? String(first.range.min) : first.id;
         } finally {
           release();
         }

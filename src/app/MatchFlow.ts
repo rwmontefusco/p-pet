@@ -284,32 +284,39 @@ export class MatchFlow {
     const offer = bidOffer(ctx, p, def.id);
     const name = t(def.nameKey);
     const ownerName = st.owner === null ? "" : t(characterById(this.m.players[st.owner].character).nameKey);
-    if (offer.amounts.length === 0) {
+    const coins = this.m.players[p].coins;
+    if (!offer.affordable) {
       if (offer.kind === "reinforce") return;
+      // Fica na tela até o jogador fechar, para dar tempo de ler quanto falta.
       const key = offer.kind === "buy" ? "building.cant_buy" : "building.cant_take";
-      await hud.fail(
-        p,
-        t(key, { name, n: offer.minimum, coins: this.m.players[p].coins, owner: ownerName }),
-        1500,
-      );
+      await hud.ask(p, t(key, { name, n: offer.minimum, coins, owner: ownerName }), [
+        { id: "ok", label: t("hud.close"), primary: true },
+      ]);
       return;
     }
     const title =
       offer.kind === "buy"
-        ? t("building.ask_buy", { name, stars: def.stars })
+        ? t("building.ask_buy", { name, stars: def.stars, n: offer.minimum })
         : offer.kind === "take"
-          ? t("building.ask_take", { name, stars: def.stars, owner: ownerName, value: st.value })
+          ? t("building.ask_take", {
+              name,
+              stars: def.stars,
+              owner: ownerName,
+              value: st.value,
+              n: offer.minimum,
+            })
           : t("building.ask_reinforce", { name, value: st.value });
-    const amounts = offer.amounts.map((a, i) => ({
-      id: String(a),
-      label: t("building.deposit", { n: a }),
+    const pay = {
+      id: "deposit",
+      label: t("building.deposit", { n: "{n}" }),
       icon: COIN_SVG,
-      primary: offer.kind !== "reinforce" && i === 0,
-    }));
+      primary: offer.kind !== "reinforce",
+      range: { min: offer.minimum, max: offer.maximum },
+    };
     const no = { id: "no", label: t("hud.no"), primary: offer.kind === "reinforce" };
-    const ans = await hud.ask(p, title, offer.kind === "reinforce" ? [no, ...amounts] : [...amounts, no]);
+    const ans = await hud.ask(p, title, offer.kind === "reinforce" ? [no, pay] : [pay, no]);
     if (ans === "no") return;
-    const amount = Number(ans);
+    const amount = Math.max(offer.minimum, Math.min(offer.maximum, Math.round(Number(ans)) || offer.minimum));
     const res = deposit(ctx, p, def.id, amount);
     events.emit("building_deposit", {
       player: p,

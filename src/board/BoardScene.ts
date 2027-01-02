@@ -107,28 +107,6 @@ export class BoardScene {
     sea.receiveShadow = true;
     s.add(sea);
 
-    const island = new Mesh(new CylinderGeometry(1, 1.12, 0.6, 40), flat("#f6d58e"));
-    island.scale.set(9, 1, 12);
-    island.position.y = -0.3;
-    island.receiveShadow = true;
-    s.add(island);
-
-    const grass = new Mesh(new CylinderGeometry(1, 1, 0.08, 40), flat("#8fd16a"));
-    grass.scale.set(7.4, 1, 10.3);
-    grass.position.y = 0.02;
-    grass.receiveShadow = true;
-    s.add(grass);
-
-    const lagoon = new Mesh(new CylinderGeometry(1, 1, 0.1, 36), flat("#36c9d8"));
-    lagoon.scale.set(4.6, 1, 7.2);
-    lagoon.position.y = 0.04;
-    lagoon.receiveShadow = true;
-    s.add(lagoon);
-    const lagoonSand = new Mesh(new CylinderGeometry(1, 1, 0.07, 36), flat("#f6d58e"));
-    lagoonSand.scale.set(5.1, 1, 7.7);
-    lagoonSand.position.y = 0.03;
-    s.add(lagoonSand);
-
     this.scene.add(this.boardGroup);
     this.rebuildBoard();
     this.decorate();
@@ -222,6 +200,8 @@ export class BoardScene {
   private rebuildBoard(): void {
     for (const c of [...this.boardGroup.children]) this.boardGroup.remove(c);
     this.buildingViews.clear();
+    if (this.board.rules === "casinhas") this.buildVillageGround();
+    else this.buildIslandGround();
     this.buildPaths();
     for (const sp of this.board.spaces) this.boardGroup.add(this.buildSpace(sp.type, sp.pos));
     const rock = flat("#9aa3ad");
@@ -284,6 +264,88 @@ export class BoardScene {
     });
   }
 
+  /** Chão da ilha clássica: areia, grama em elipse e a lagoa do meio. */
+  private buildIslandGround(): void {
+    const island = new Mesh(new CylinderGeometry(1, 1.12, 0.6, 40), flat("#f6d58e"));
+    island.scale.set(9, 1, 12);
+    island.position.y = -0.3;
+    island.receiveShadow = true;
+    this.boardGroup.add(island);
+
+    const grass = new Mesh(new CylinderGeometry(1, 1, 0.08, 40), flat("#8fd16a"));
+    grass.scale.set(7.4, 1, 10.3);
+    grass.position.y = 0.02;
+    grass.receiveShadow = true;
+    this.boardGroup.add(grass);
+
+    const lagoon = new Mesh(new CylinderGeometry(1, 1, 0.1, 36), flat("#36c9d8"));
+    lagoon.scale.set(4.6, 1, 7.2);
+    lagoon.position.y = 0.04;
+    lagoon.receiveShadow = true;
+    this.boardGroup.add(lagoon);
+    const lagoonSand = new Mesh(new CylinderGeometry(1, 1, 0.07, 36), flat("#f6d58e"));
+    lagoonSand.scale.set(5.1, 1, 7.7);
+    lagoonSand.position.y = 0.03;
+    this.boardGroup.add(lagoonSand);
+  }
+
+  /**
+   * Chão da Vila: um quarteirão de grama de cantos arredondados sobre a areia, uma pracinha de pedra
+   * em cada canto de cima (onde ficam as Casas na Árvore) e o laguinho do Farol no meio, por baixo
+   * da passarela.
+   */
+  private buildVillageGround(): void {
+    const slab = (w: number, d: number, r: number, h: number, color: string, y: number) => {
+      const sh = new Shape();
+      const x0 = -w / 2;
+      const z0 = -d / 2;
+      sh.moveTo(x0 + r, z0);
+      sh.lineTo(x0 + w - r, z0);
+      sh.quadraticCurveTo(x0 + w, z0, x0 + w, z0 + r);
+      sh.lineTo(x0 + w, z0 + d - r);
+      sh.quadraticCurveTo(x0 + w, z0 + d, x0 + w - r, z0 + d);
+      sh.lineTo(x0 + r, z0 + d);
+      sh.quadraticCurveTo(x0, z0 + d, x0, z0 + d - r);
+      sh.lineTo(x0, z0 + r);
+      sh.quadraticCurveTo(x0, z0, x0 + r, z0);
+      const m = new Mesh(new ExtrudeGeometry(sh, { depth: h, bevelEnabled: false }), flat(color));
+      // A forma é desenhada em x/y; deitada no chão, y vira z.
+      m.rotation.x = Math.PI / 2;
+      m.position.y = y;
+      m.receiveShadow = true;
+      this.boardGroup.add(m);
+      return m;
+    };
+    slab(18.4, 24, 3.2, 0.6, "#f6d58e", 0);
+    slab(15.6, 21, 2.6, 0.08, "#8fd16a", 0.06);
+    // Calçada do quarteirão de dentro, que a rua contorna.
+    slab(9.2, 14.4, 1.4, 0.05, "#a6dc82", 0.09);
+    const stone = flat("#e9dcc2");
+    for (const b of this.board.buildings.filter((x) => x.kind === "casa_arvore")) {
+      const plaza = new Mesh(new CylinderGeometry(1.35, 1.35, 0.06, 28), stone);
+      plaza.position.set(b.pos[0], 0.1, b.pos[1]);
+      plaza.receiveShadow = true;
+      this.boardGroup.add(plaza);
+    }
+    const farol = this.board.buildings.find((x) => x.kind === "farol");
+    if (farol) {
+      const [fx, fz] = farol.pos;
+      const pondSand = new Mesh(new CylinderGeometry(1, 1, 0.07, 36), flat("#f6d58e"));
+      pondSand.scale.set(4.7, 1, 2.9);
+      pondSand.position.set(fx, 0.1, fz + 1);
+      this.boardGroup.add(pondSand);
+      const pond = new Mesh(new CylinderGeometry(1, 1, 0.1, 36), flat("#36c9d8"));
+      pond.scale.set(4.2, 1, 2.45);
+      pond.position.set(fx, 0.12, fz + 1);
+      pond.receiveShadow = true;
+      this.boardGroup.add(pond);
+      const islet = new Mesh(new CylinderGeometry(0.95, 1.05, 0.2, 24), flat("#f6d58e"));
+      islet.position.set(fx, 0.14, fz);
+      islet.receiveShadow = true;
+      this.boardGroup.add(islet);
+    }
+  }
+
   private buildPaths(): void {
     const sand = flat("#fff1c9");
     const plank = flat("#b9824a");
@@ -316,14 +378,15 @@ export class BoardScene {
     const leaf = flat("#3fae5a");
     const coco = flat("#6b4a2b");
     const palms: [number, number, number][] = [
-      [-8.1, 3, 0.2],
-      [8.2, -2.5, 1.1],
+      // Longe das ruas e das construções dos dois mapas.
+      [-8.3, 0.9, 0.2],
+      [8.3, -1.1, 1.1],
       [7.4, 6.8, 2.3],
-      [-7.2, -7.6, 0.7],
+      [-8.4, -6.6, 0.7],
       [-3.4, 10.9, 1.8],
       [4.1, -10.6, 2.8],
-      [8.1, 2.4, 0.4],
-      [-8.3, -2.2, 2.1],
+      [8.4, 1.4, 0.4],
+      [-8.4, -1.5, 2.1],
     ];
     for (const [x, z, r] of palms) {
       const p = new Group();

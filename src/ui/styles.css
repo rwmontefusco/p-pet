@@ -1278,3 +1278,39 @@ button:disabled {
   background: rgba(255, 255, 255, 0.92);
   box-shadow: 0 2px 8px rgba(13, 52, 70, 0.25);
 }
+
+/* Escolha do valor do depósito: − valor + e um controle deslizante */
+.panel .amount {
+  display: grid;
+  grid-template-columns: 56px 1fr 56px;
+  align-items: center;
+  gap: 10px;
+}
+.panel .amount .step {
+  height: 56px;
+  border-radius: 18px;
+  font-size: 30px;
+  font-weight: 700;
+  padding: 0;
+  touch-action: none;
+  user-select: none;
+  background: #eef6fa;
+}
+.panel .amount .step:disabled {
+  opacity: 0.35;
+}
+.panel .amount .val {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+}
+.panel .amount .val b {
+  font-size: 34px;
+  line-height: 1;
+  color: var(--deep);
+  font-variant-numeric: tabular-nums;
+}
+.panel .amount input[type="range"] {
+  width: 100%;
+  accent-color: #f5a623;
+}

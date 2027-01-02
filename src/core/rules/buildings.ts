@@ -37,17 +37,18 @@ export type BidKind = "buy" | "take" | "reinforce";
 
 export interface BidOffer {
   kind: BidKind;
-  /** Valores que dá para depositar agora, do menor para o maior. Vazio = não dá. */
-  amounts: number[];
   /** Menor depósito aceito (mesmo que o jogador não tenha). */
   minimum: number;
+  /** Maior depósito possível agora: todas as moedas do jogador. */
+  maximum: number;
+  /** Dá para depositar agora (tem pelo menos o mínimo). O jogador escolhe qualquer valor entre os dois. */
+  affordable: boolean;
 }
 
 export function bidOffer(ctx: RuleCtx, p: PlayerIndex, id: string): BidOffer {
   const def = buildingById(ctx.board, id);
   const st = ctx.match.buildings[id]!;
   const coins = ctx.match.players[p].coins;
-  const step = BALANCE.buildings.bidStep;
   let kind: BidKind;
   let minimum: number;
   if (st.owner === null) {
@@ -55,13 +56,12 @@ export function bidOffer(ctx: RuleCtx, p: PlayerIndex, id: string): BidOffer {
     minimum = def.minPrice;
   } else if (st.owner === p) {
     kind = "reinforce";
-    minimum = step;
+    minimum = BALANCE.buildings.reinforceMin;
   } else {
     kind = "take";
     minimum = st.value + 1;
   }
-  const amounts = [minimum, minimum + step, minimum + step * 2].filter((a) => a <= coins);
-  return { kind, amounts, minimum };
+  return { kind, minimum, maximum: coins, affordable: coins >= minimum };
 }
 
 export interface DepositResult {

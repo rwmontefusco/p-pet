@@ -24,10 +24,13 @@ O código passa pelo ntfy.sh (serviço público de mensagens, sem cadastro) só 
 Precisa de HTTPS (câmera e WebRTC), então teste pelo GitHub Pages, não pela página do Claude.
 
 ## Mapas
-- **Vila das Casinhas** (regra `casinhas`): 4 Casinhas (1★, depósito mínimo 6), 2 Casas na Árvore
-  (2★, mínimo 12) e o Farol no meio da lagoa (3★, mínimo 18, só pela passarela). Passou pela casa da
-  frente, pode depositar e virar dono. O rival toma depositando mais do que o dono depositou (as moedas
-  do dono não voltam). O dono pode reforçar. Não tem a estrela que muda de lugar.
+- **Vila das Casinhas** (regra `casinhas`): um quarteirão com a largada no meio da rua de baixo.
+  4 Casinhas nas ruas dos lados (1★, depósito mínimo 6), 2 Casas na Árvore nos cantos de cima (2★,
+  mínimo 12) e o Farol no laguinho do centro (3★, mínimo 18, só pela passarela, que pula os cantos).
+  Nenhuma construção fica a menos de 5 casas da largada. Passou pela casa da frente, escolhe quanto
+  depositar (do mínimo até todas as moedas) e vira dono. O rival toma depositando mais do que o dono
+  depositou (as moedas do dono não voltam). O dono pode reforçar. Sem moedas para o mínimo, o aviso
+  fica na tela até o jogador fechar. Não tem a estrela que muda de lugar.
 - **Ilha** (regra `classic`): a estrela que muda de lugar, por 20 moedas.
 
 ## O que já funciona

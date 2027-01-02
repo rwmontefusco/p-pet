@@ -16,6 +16,6 @@ export const BALANCE = {
   /** d10 (1 a 10), pedido do Rafael em 27/12. O GDD original dizia d6. */
   dice: { faces: 10 },
   items: { imaSteal: 5 },
-  /** Regra casinhas: os botões de depósito sobem de 5 em 5 a partir do mínimo. */
-  buildings: { bidStep: 5 },
+  /** Regra casinhas: o jogador escolhe o valor do depósito, do mínimo até todas as moedas. Reforço vale a partir de 1. */
+  buildings: { reinforceMin: 1 },
 } as const;

@@ -51,6 +51,22 @@ describe("mapas", () => {
     expect(VILA.spaces[farol.lotSpaceId]!.path).toBe("bridge");
   });
 
+  it("Vila: nenhuma construção fica a menos de 5 casas do começo, nos dois sentidos", () => {
+    const n = 28;
+    for (const b of VILA.buildings) {
+      if (b.lotSpaceId >= n) continue;
+      expect(Math.min(b.lotSpaceId, n - b.lotSpaceId)).toBeGreaterThanOrEqual(5);
+    }
+  });
+
+  it("Vila: as Casas na Árvore ficam nos dois cantos do lado oposto ao começo", () => {
+    const start = VILA.spaces[VILA.startId]!.pos;
+    for (const b of VILA.buildings.filter((x) => x.kind === "casa_arvore")) {
+      expect(Math.sign(b.pos[1])).toBe(-Math.sign(start[1]));
+      expect(Math.abs(b.pos[0])).toBeGreaterThan(5);
+    }
+  });
+
   it("Vila não usa a estrela que muda de lugar", () => {
     expect(ctx().match.starSpaceId).toBe(-1);
   });
@@ -61,9 +77,9 @@ describe("construções", () => {
     const c = ctx();
     const p = c.match.players[0];
     p.coins = 20;
-    const offer = bidOffer(c, 0, "arvore_sul");
-    expect(offer).toEqual({ kind: "buy", minimum: 12, amounts: [12, 17] });
-    expect(deposit(c, 0, "arvore_sul", 12)).toMatchObject({ kind: "buy", previousOwner: null, stars: 2 });
+    const offer = bidOffer(c, 0, "arvore_dir");
+    expect(offer).toEqual({ kind: "buy", minimum: 12, maximum: 20, affordable: true });
+    expect(deposit(c, 0, "arvore_dir", 12)).toMatchObject({ kind: "buy", previousOwner: null, stars: 2 });
     expect(p.coins).toBe(8);
     expect(ownedStars(c.match, 0)).toBe(2);
     expect(totalStars(c.match, 0)).toBe(2);
@@ -99,7 +115,15 @@ describe("construções", () => {
   it("sem moedas para o mínimo, não há opção", () => {
     const c = ctx();
     c.match.players[0].coins = 5;
-    expect(bidOffer(c, 0, "casinha_1").amounts).toEqual([]);
+    expect(bidOffer(c, 0, "casinha_1").affordable).toBe(false);
+  });
+
+  it("o depósito pode ser qualquer valor entre o mínimo e as moedas do jogador", () => {
+    const c = ctx();
+    c.match.players[0].coins = 15;
+    expect(deposit(c, 0, "casinha_1", 9)).toMatchObject({ kind: "buy", value: 9 });
+    expect(c.match.players[0].coins).toBe(6);
+    expect(() => deposit(c, 1, "casinha_1", 9)).toThrow();
   });
 
   it("estrelas das construções decidem o vencedor", () => {
@@ -108,7 +132,7 @@ describe("construções", () => {
     a.coins = 40;
     a.stars = 1;
     b.coins = 40;
-    deposit(c, 1, "arvore_norte", 12);
+    deposit(c, 1, "arvore_esq", 12);
     expect(finalWinner(c)).toBe(1);
   });
 

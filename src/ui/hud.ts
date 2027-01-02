@@ -14,6 +14,18 @@ export interface AskOption {
   primary?: boolean;
   /** Ícone opcional (SVG) à esquerda do texto. */
   icon?: string;
+  /**
+   * Botão com valor escolhido pelo jogador: mostra − e + (e um controle deslizante) entre min e max.
+   * O rótulo troca "{n}" pelo valor; a resposta de ask() é o valor, como texto.
+   */
+  range?: { min: number; max: number };
+}
+
+/** Resposta de ask() vale para estas opções? Um número dentro de uma faixa também vale. */
+export function validAnswer(options: AskOption[], v: string): boolean {
+  if (options.some((o) => o.id === v && !o.range)) return true;
+  const n = Number(v);
+  return Number.isInteger(n) && options.some((o) => o.range && n >= o.range.min && n <= o.range.max);
 }
 
 const PIPS: Record<number, number[]> = {
@@ -287,12 +299,58 @@ export class Hud {
     return new Promise((resolve) => {
       for (const o of options) {
         const b = el("button", o.primary ? `p${p + 1}` : "");
-        b.innerHTML = `${o.icon ? `<span class="bicon">${o.icon}</span>` : ""}${esc(o.label)}`;
+        const paint = (label: string) => {
+          b.innerHTML = `${o.icon ? `<span class="bicon">${o.icon}</span>` : ""}${esc(label)}`;
+        };
         b.dataset.opt = o.id;
+        let value = o.range?.min ?? 0;
+        if (o.range) {
+          const r = o.range;
+          paint(o.label.replace("{n}", String(value)));
+          const row = el("div", "amount");
+          row.innerHTML = `<button class="step" data-d="-1" aria-label="−">−</button>
+            <div class="val"><b></b><input type="range" min="${r.min}" max="${r.max}" step="1" value="${value}"${r.min === r.max ? " disabled" : ""}></div>
+            <button class="step" data-d="1" aria-label="+">+</button>`;
+          const out = row.querySelector("b")!;
+          const slider = row.querySelector("input")!;
+          const set = (n: number) => {
+            value = Math.max(r.min, Math.min(r.max, Math.round(n)));
+            out.textContent = String(value);
+            slider.value = String(value);
+            paint(o.label.replace("{n}", String(value)));
+            for (const st of row.querySelectorAll<HTMLButtonElement>(".step"))
+              st.disabled = st.dataset.d === "-1" ? value <= r.min : value >= r.max;
+          };
+          set(value);
+          slider.addEventListener("input", () => set(Number(slider.value)));
+          for (const st of row.querySelectorAll<HTMLButtonElement>(".step")) {
+            const d = Number(st.dataset.d);
+            // Tocar sobe ou desce 1; segurar repete, cada vez mais rápido.
+            let timer = 0;
+            const stop = () => window.clearTimeout(timer);
+            const repeat = (ms: number) => {
+              set(value + d);
+              timer = window.setTimeout(() => repeat(Math.max(45, ms * 0.8)), ms);
+            };
+            st.addEventListener("pointerdown", (e) => {
+              e.preventDefault();
+              sfx("tap");
+              repeat(380);
+            });
+            st.addEventListener("pointerup", stop);
+            st.addEventListener("pointerleave", stop);
+            st.addEventListener("pointercancel", stop);
+            st.addEventListener("click", (e) => {
+              // Teclado ou leitor de tela: o clique sem ponteiro também conta.
+              if ((e as PointerEvent).pointerType === "" || e.detail === 0) set(value + d);
+            });
+          }
+          panel.insertBefore(row, opts);
+        } else paint(o.label);
         b.addEventListener("click", () => {
           sfx("tap");
           slot.innerHTML = "";
-          resolve(o.id);
+          resolve(o.range ? String(value) : o.id);
         });
         opts.append(b);
       }
